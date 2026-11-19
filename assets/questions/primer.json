@@ -1,0 +1,347 @@
+{
+  "version": "good-start-rules-hy-20261120-1",
+  "kind": "instructional",
+  "source": "https://roadpolice.am/hy/viv-exam",
+  "verificationSource": "https://www.arlis.am/hy/acts/212587",
+  "permission": "Original Good Start instructional text and illustrations based on the factual provisions of the published Armenian rules. No exam-bank extracts included.",
+  "questions": [
+    {
+      "id": "good-start-stop-light",
+      "origin": "instructional",
+      "language": "hy",
+      "group": "ABC",
+      "practiceGroups": [
+        "ABC",
+        "DT"
+      ],
+      "section": "traffic",
+      "topic": "Լուսացույց և ազդանշաններ",
+      "prompt": "Նկարում ձեր ուղղության լուսացույցը կարմիր է։ Կարգավորող չկա։ Կարո՞ղ եք շարունակել ուղիղ։",
+      "options": [
+        "Այո, եթե անցումը դատարկ է։",
+        "Ոչ, պետք է կանգ առնել։",
+        "Այո, միայն դանդաղ ընթացքով։"
+      ],
+      "key": 1,
+      "source": "https://www.arlis.am/hy/acts/212587",
+      "sourceDocument": "ՀՀ կառավարության N 955-Ն որոշում, հավելված 1",
+      "verificationReference": "N 955-Ն, հավելված 1, կետ 7(5)",
+      "explanationReference": "N 955-Ն, հավելված 1, կետ 7(5)",
+      "explanation": "Կարմիր ազդանշանը չի թույլատրում առաջ շարժվել, նույնիսկ եթե ճանապարհը ազատ է։",
+      "verified": true,
+      "sets": [
+        "1"
+      ],
+      "image": "assets/questions/primer-red-signal.png"
+    },
+    {
+      "id": "good-start-flashing-amber",
+      "origin": "instructional",
+      "language": "hy",
+      "group": "ABC",
+      "practiceGroups": [
+        "ABC",
+        "DT"
+      ],
+      "section": "traffic",
+      "topic": "Լուսացույց և ազդանշաններ",
+      "prompt": "Գիշերը հասնում եք խաչմերուկի, որտեղ լուսացույցի դեղին լույսը թարթում է։ Ինչպե՞ս անցնել խաչմերուկը։",
+      "options": [
+        "Կիրառել չկարգավորվող խաչմերուկի անցման կանոնները։",
+        "Սպասել, մինչև կանաչ վառվի։",
+        "Անցնել՝ բոլոր մյուսներից առավելություն ունենալով։"
+      ],
+      "key": 0,
+      "source": "https://www.arlis.am/hy/acts/212587",
+      "sourceDocument": "ՀՀ կառավարության N 955-Ն որոշում, հավելված 1",
+      "verificationReference": "N 955-Ն, հավելված 1, կետ 7(4), 95",
+      "explanationReference": "N 955-Ն, հավելված 1, կետ 7(4), 95",
+      "explanation": "Թարթող դեղինը զգուշացնում է։ Այս խաչմերուկում առաջնահերթությունը որոշվում է չկարգավորվող խաչմերուկի կանոններով։",
+      "verified": true,
+      "sets": [
+        "1"
+      ]
+    },
+    {
+      "id": "good-start-traffic-controller",
+      "origin": "instructional",
+      "language": "hy",
+      "group": "ABC",
+      "practiceGroups": [
+        "ABC",
+        "DT"
+      ],
+      "section": "traffic",
+      "topic": "Լուսացույց և ազդանշաններ",
+      "prompt": "Լուսացույցը կանաչ է, բայց կարգավորողը ձեզ կանգ առնելու ազդանշան է տալիս։ Ո՞ր ազդանշանին պետք է ենթարկվեք։",
+      "options": [
+        "Լուսացույցին։",
+        "Առջևի մեքենայի վարորդին։",
+        "Կարգավորողին։"
+      ],
+      "key": 2,
+      "source": "https://www.arlis.am/hy/acts/212587",
+      "sourceDocument": "ՀՀ կառավարության N 955-Ն որոշում, հավելված 1",
+      "verificationReference": "N 955-Ն, հավելված 1, կետ 20",
+      "explanationReference": "N 955-Ն, հավելված 1, կետ 20",
+      "explanation": "Եթե լուսացույցն ու կարգավորողը տարբեր ցուցումներ են տալիս, պետք է հետևել կարգավորողին։",
+      "verified": true,
+      "sets": [
+        "1"
+      ]
+    },
+    {
+      "id": "good-start-indicator-priority",
+      "origin": "instructional",
+      "language": "hy",
+      "group": "ABC",
+      "practiceGroups": [
+        "ABC",
+        "DT"
+      ],
+      "section": "traffic",
+      "topic": "Լուսացույց և ազդանշաններ",
+      "prompt": "Միացրել եք ձախ շրջադարձի ցուցիչը։ Արդյո՞ք դրանով առաջնահերթություն եք ստանում մյուս վարորդների նկատմամբ։",
+      "options": [
+        "Այո, եթե ցուցիչը նախօրոք եք միացրել։",
+        "Ոչ, ցուցիչը միայն զգուշացնում է մանևրի մասին։",
+        "Այո, եթե արդեն սկսել եք դանդաղել։"
+      ],
+      "key": 1,
+      "source": "https://www.arlis.am/hy/acts/212587",
+      "sourceDocument": "ՀՀ կառավարության N 955-Ն որոշում, հավելված 1",
+      "verificationReference": "N 955-Ն, հավելված 1, կետ 36",
+      "explanationReference": "N 955-Ն, հավելված 1, կետ 36",
+      "explanation": "Ցուցիչը մյուսներին հայտնում է ձեր մտադրությունը։ Շրջադարձից առաջ պետք է պահպանել զիջելու կանոնը։",
+      "verified": true,
+      "sets": [
+        "1"
+      ]
+    },
+    {
+      "id": "good-start-roundabout",
+      "origin": "instructional",
+      "language": "hy",
+      "group": "ABC",
+      "practiceGroups": [
+        "ABC",
+        "DT"
+      ],
+      "section": "traffic",
+      "topic": "Խաչմերուկներ և անցումներ",
+      "prompt": "Ձեր առջև 4.3 նշանով շրջանաձև խաչմերուկ է։ Ո՞ւմ պետք է ճանապարհ զիջեք մուտք գործելիս։",
+      "options": [
+        "Միայն ձեզ հետևող մեքենաներին։",
+        "Ոչ ոքի, մուտք գործողը միշտ առաջնահերթ է։",
+        "Շրջանաձև խաչմերուկում արդեն ընթացողներին։"
+      ],
+      "key": 2,
+      "source": "https://www.arlis.am/hy/acts/212587",
+      "sourceDocument": "ՀՀ կառավարության N 955-Ն որոշում, հավելված 1",
+      "verificationReference": "N 955-Ն, հավելված 1, կետ 98.1",
+      "explanationReference": "N 955-Ն, հավելված 1, կետ 98.1",
+      "explanation": "Մուտք գործելուց առաջ սպասեք այն մեքենաներին, որոնք արդեն երթևեկում են շրջանաձև խաչմերուկում։",
+      "verified": true,
+      "sets": [
+        "2"
+      ]
+    },
+    {
+      "id": "good-start-finish-crossing",
+      "origin": "instructional",
+      "language": "hy",
+      "group": "ABC",
+      "practiceGroups": [
+        "ABC",
+        "DT"
+      ],
+      "section": "traffic",
+      "topic": "Խաչմերուկներ և անցումներ",
+      "prompt": "Ձեր ուղղության համար կանաչ է վառվել։ Հետիոտնը դեռ անցման վրա է։ Ի՞նչ անեք։",
+      "options": [
+        "Թողնել, որ հետիոտնն ավարտի անցումը։",
+        "Շարժվել, քանի որ արդեն կանաչ է։",
+        "Շարժվել և ազդանշանով շտապեցնել հետիոտնին։"
+      ],
+      "key": 0,
+      "source": "https://www.arlis.am/hy/acts/212587",
+      "sourceDocument": "ՀՀ կառավարության N 955-Ն որոշում, հավելված 1",
+      "verificationReference": "N 955-Ն, հավելված 1, կետ 105",
+      "explanationReference": "N 955-Ն, հավելված 1, կետ 105",
+      "explanation": "Կանաչ ազդանշանի միանալուց հետո հետիոտնին պետք է ժամանակ տալ ավարտելու անցումը։",
+      "verified": true,
+      "sets": [
+        "2"
+      ],
+      "image": "assets/questions/primer-crossing.png"
+    },
+    {
+      "id": "good-start-blocked-crossing",
+      "origin": "instructional",
+      "language": "hy",
+      "group": "ABC",
+      "practiceGroups": [
+        "ABC",
+        "DT"
+      ],
+      "section": "traffic",
+      "topic": "Խաչմերուկներ և անցումներ",
+      "prompt": "Անցումից հետո մեքենաների հերթն այնքան մոտ է, որ կանգնելու եք հենց անցման վրա։ Որտե՞ղ սպասել։",
+      "options": [
+        "Անցման կենտրոնում։",
+        "Անցումից առաջ, մինչև տեղ բացվի։",
+        "Անցման վրա, եթե հետիոտն դեռ մոտ չի եկել։"
+      ],
+      "key": 1,
+      "source": "https://www.arlis.am/hy/acts/212587",
+      "sourceDocument": "ՀՀ կառավարության N 955-Ն որոշում, հավելված 1",
+      "verificationReference": "N 955-Ն, հավելված 1, կետ 106",
+      "explanationReference": "N 955-Ն, հավելված 1, կետ 106",
+      "explanation": "Սպասեք անցումից առաջ, եթե խցանումից անցումն ազատ պահել չեք կարող։",
+      "verified": true,
+      "sets": [
+        "2"
+      ]
+    },
+    {
+      "id": "good-start-adjacent-stopped",
+      "origin": "instructional",
+      "language": "hy",
+      "group": "ABC",
+      "practiceGroups": [
+        "ABC",
+        "DT"
+      ],
+      "section": "traffic",
+      "topic": "Խաչմերուկներ և անցումներ",
+      "prompt": "Չկարգավորվող անցումից առաջ ձեր կողքի գոտու մեքենան կանգնել է և ծածկում է տեսադաշտը։ Ե՞րբ կարող եք շարունակել։",
+      "options": [
+        "Երբ հետևից ազդանշան տան։",
+        "Անմիջապես, քանի որ ձեր գոտին ազատ է։",
+        "Երբ համոզվեք, որ կանգնած մեքենայի առջև հետիոտն չկա։"
+      ],
+      "key": 2,
+      "source": "https://www.arlis.am/hy/acts/212587",
+      "sourceDocument": "ՀՀ կառավարության N 955-Ն որոշում, հավելված 1",
+      "verificationReference": "N 955-Ն, հավելված 1, կետ 104",
+      "explanationReference": "N 955-Ն, հավելված 1, կետ 104",
+      "explanation": "Կողքի մեքենայի կանգառը կարող է թաքցնել հետիոտնին։ Շարունակեք միայն տեսադաշտը ստուգելուց հետո։",
+      "verified": true,
+      "sets": [
+        "2"
+      ]
+    },
+    {
+      "id": "good-start-slick-road",
+      "origin": "instructional",
+      "language": "hy",
+      "group": "ABC",
+      "practiceGroups": [
+        "ABC",
+        "DT"
+      ],
+      "section": "traffic",
+      "topic": "Արագություն և անվտանգություն",
+      "prompt": "Ձյուն է գալիս, և ճանապարհը սայթաքուն է։ Արագության թույլատրելի սահմանը դեռ չեք գերազանցում։ Ո՞ր արագությունն ընտրել։",
+      "options": [
+        "Պայմաններին հարմար արագություն, որով մեքենան լիովին վերահսկում եք։",
+        "Միշտ ընտրված սահմանաչափին հավասար արագություն։",
+        "Առջևի մեքենայի արագությունը՝ առանց պայմանները հաշվի առնելու։"
+      ],
+      "key": 0,
+      "source": "https://www.arlis.am/hy/acts/212587",
+      "sourceDocument": "ՀՀ կառավարության N 955-Ն որոշում, հավելված 1",
+      "verificationReference": "N 955-Ն, հավելված 1, կետ 65–67",
+      "explanationReference": "N 955-Ն, հավելված 1, կետ 65–67",
+      "explanation": "Սահմանաչափը վերին շեմն է։ Ծածկույթը, տեսանելիությունը և ճանապարհի վիճակը կարող են պահանջել ավելի դանդաղ ընթացք։",
+      "verified": true,
+      "sets": [
+        "3"
+      ]
+    },
+    {
+      "id": "good-start-residential-yard",
+      "origin": "instructional",
+      "language": "hy",
+      "group": "ABC",
+      "practiceGroups": [
+        "ABC",
+        "DT"
+      ],
+      "section": "traffic",
+      "topic": "Արագություն և անվտանգություն",
+      "prompt": "Բազմաբնակարան շենքի բակ եք մտել։ Ո՞րն է այստեղ կանոններով թույլատրելի առավելագույն արագությունը։",
+      "options": [
+        "40 կմ/ժ։",
+        "20 կմ/ժ։",
+        "60 կմ/ժ։"
+      ],
+      "key": 1,
+      "source": "https://www.arlis.am/hy/acts/212587",
+      "sourceDocument": "ՀՀ կառավարության N 955-Ն որոշում, հավելված 1",
+      "verificationReference": "N 955-Ն, հավելված 1, կետ 68",
+      "explanationReference": "N 955-Ն, հավելված 1, կետ 68",
+      "explanation": "Բակային տարածքներում սահմանված առավելագույն արագությունը 20 կմ/ժ է։",
+      "verified": true,
+      "sets": [
+        "3"
+      ]
+    },
+    {
+      "id": "good-start-warning-triangle",
+      "origin": "instructional",
+      "language": "hy",
+      "group": "ABC",
+      "practiceGroups": [
+        "ABC",
+        "DT"
+      ],
+      "section": "traffic",
+      "topic": "Արագություն և անվտանգություն",
+      "prompt": "Բնակավայրից դուրս վթարի պատճառով կանգնել եք։ Առնվազն ի՞նչ հեռավորության վրա տեղադրել վթարային կանգառի նշանը։",
+      "options": [
+        "10 մետր։",
+        "15 մետր։",
+        "30 մետր։"
+      ],
+      "key": 2,
+      "source": "https://www.arlis.am/hy/acts/212587",
+      "sourceDocument": "ՀՀ կառավարության N 955-Ն որոշում, հավելված 1",
+      "verificationReference": "N 955-Ն, հավելված 1, կետ 22–23",
+      "explanationReference": "N 955-Ն, հավելված 1, կետ 22–23",
+      "explanation": "Բնակավայրից դուրս վթարային կանգառի նշանը տեղադրեք մեքենայից առնվազն 30 մետր հեռու։",
+      "verified": true,
+      "sets": [
+        "3"
+      ]
+    },
+    {
+      "id": "good-start-hazards-for-parking",
+      "origin": "instructional",
+      "language": "hy",
+      "group": "ABC",
+      "practiceGroups": [
+        "ABC",
+        "DT"
+      ],
+      "section": "traffic",
+      "topic": "Արագություն և անվտանգություն",
+      "prompt": "Ուզում եք ուղևորի սպասել այնտեղ, որտեղ կանգառն արգելված է։ Կարո՞ղ եք կանգնել, եթե միացնեք վթարային լույսերը։",
+      "options": [
+        "Ոչ, վթարային ազդանշանն այդ նպատակի համար չի թույլատրվում։",
+        "Այո, եթե արագ վերադառնալու եք։",
+        "Այո, եթե ճանապարհը լայն է։"
+      ],
+      "key": 0,
+      "source": "https://www.arlis.am/hy/acts/212587",
+      "sourceDocument": "ՀՀ կառավարության N 955-Ն որոշում, հավելված 1",
+      "verificationReference": "N 955-Ն, հավելված 1, կետ 25",
+      "explanationReference": "N 955-Ն, հավելված 1, կետ 25",
+      "explanation": "Վթարային լույսերը չեն տալիս կամավոր կանգառ կատարելու իրավունք այն վայրում, որտեղ դա արգելված է։",
+      "verified": true,
+      "sets": [
+        "3"
+      ]
+    }
+  ]
+}

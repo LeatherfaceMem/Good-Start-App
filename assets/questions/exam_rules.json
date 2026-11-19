@@ -1,0 +1,9 @@
+{
+  "version": "AM-385-N-979-N",
+  "source": "https://www.arlis.am/hy/acts/227433",
+  "seconds": 1800,
+  "psychological": 3,
+  "pass": 18,
+  "sections": {"law": 2, "traffic": 15, "vehicle": 2, "firstAid": 1},
+  "groups": {"ABC": ["A","AM","A1","B","B1","C","C1"], "DT": ["D","D1","T"]}
+}
