@@ -94,32 +94,88 @@ class _StudyNavigationState extends State<StudyNavigation> {
     String name,
     List<Question> questions, {
     bool exam = false,
+    bool customExam = false,
+    bool restartExam = false,
   }) async {
-    if (busy || questions.isEmpty) return;
+    if (busy || !customExam && questions.isEmpty) return;
     busy = true;
     try {
       final active = study.active;
       if (active != null) {
-        if (active.label == name &&
+        if (!restartExam &&
+            active.label == name &&
             active.exam == exam &&
             (exam ||
                 active.questions.first.identity == questions.first.identity)) {
-          resume();
-          return;
+          if (exam) {
+            resume();
+            return;
+          }
+          final choice = await resumePracticeDialog(context, t);
+          if (!mounted || choice == null) return;
+          if (choice == PracticeChoice.resume) {
+            resume();
+            return;
+          }
+        } else {
+          final replace = await confirm(
+            context,
+            t(
+              'Փոխարինե՞լ ընթացիկ փորձը։',
+              'Заменить текущую попытку?',
+              'Replace the current attempt?',
+            ),
+            t('Սկսել նորը', 'Начать заново', 'Start new'),
+          );
+          if (!replace || !mounted) return;
         }
-        final replace = await confirm(
-          context,
-          t(
-            'Փոխարինե՞լ ընթացիկ փորձը։',
-            'Заменить текущую попытку?',
-            'Replace the current attempt?',
-          ),
-          t('Սկսել նորը', 'Начать заново', 'Start new'),
-        );
-        if (!replace || !mounted) return;
       }
       preparing.value = name;
-      final session = await study.begin(name, questions, exam: exam);
+      final session = customExam
+          ? await study.beginMockExam(name)
+          : await study.begin(name, questions, exam: exam);
+      if (mounted && session != null) {
+        push(SessionView(study: study, session: session));
+      }
+    } on Exception {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              t(
+                'Չհաջողվեց բացել թեստը։',
+                'Не удалось открыть тест.',
+                'Could not open the test.',
+              ),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) preparing.value = null;
+      busy = false;
+    }
+  }
+
+  Future<void> openPractice(PracticeTest test) async {
+    if (busy) return;
+    busy = true;
+    try {
+      final draft = study.practiceDraft(test.id);
+      if (draft != null) {
+        final choice = await resumePracticeDialog(context, t);
+        if (!mounted || choice == null) return;
+        if (choice == PracticeChoice.resume) {
+          push(SessionView(study: study, session: draft));
+          return;
+        }
+      }
+      preparing.value = test.id;
+      final session = await study.beginPractice(
+        test,
+        practiceTitle(t, test.number),
+        replace: draft,
+      );
       if (mounted) push(SessionView(study: study, session: session));
     } on Exception {
       if (mounted) {
@@ -147,8 +203,7 @@ class _StudyNavigationState extends State<StudyNavigation> {
   }
 
   String get loading => t('Բեռնվում է…', 'Загрузка…', 'Loading…');
-  String get examTitle =>
-      t('Փորձնական քննություն', 'Пробный экзамен', 'Mock exam');
+  String get examTitle => practiceExamTitle(t);
   String get mistakesTitle =>
       t('Կրկնել սխալները', 'Повторить ошибки', 'Review mistakes');
   String get savedTitle =>
@@ -177,6 +232,7 @@ class _StudyNavigationState extends State<StudyNavigation> {
       Catalog(
         study: study,
         start: openSession,
+        startPractice: openPractice,
         topics: topics,
         preparing: preparing,
         onMode: (value) => setState(() => topics = value),
@@ -270,7 +326,8 @@ class _StudyNavigationState extends State<StudyNavigation> {
   }
 
   Widget exams() {
-    final available = study.examQuestions();
+    final available = study.demo ? study.examQuestions() : <Question>[];
+    final ready = study.demo ? available.isNotEmpty : study.mockExam.ready;
     final attempts = study.history.where((s) => s.exam).toList().reversed;
     final rules = study.rules;
     return StudyPage(
@@ -298,9 +355,9 @@ class _StudyNavigationState extends State<StudyNavigation> {
                   study.demo
                       ? t.demo
                       : t(
-                          'Հայաստանի տեսական քննություն',
-                          'Теоретический экзамен Армении',
-                          'Armenian theory exam',
+                          'Good Start-ի փորձնական ձևաչափ',
+                          'Учебный формат Good Start',
+                          'Good Start practice format',
                         ),
                   style: const TextStyle(
                     fontSize: 23,
@@ -317,11 +374,28 @@ class _StudyNavigationState extends State<StudyNavigation> {
                           '4 questions • 2 minutes • pass at 3',
                         )
                       : t(
-                          '${rules.screening} հոգեբանական հարց • ${rules.count} տեսական հարց • ${rules.seconds ~/ 60} րոպե • անցողիկ՝ ${rules.pass}',
-                          '${rules.screening} психологических • ${rules.count} теоретических • ${rules.seconds ~/ 60} минут • проходной балл ${rules.pass}',
-                          '${rules.screening} screening • ${rules.count} knowledge • ${rules.seconds ~/ 60} minutes • pass at ${rules.pass}',
+                          'Քննությունը բաղկացած է 23 հարցից՝ 3 հոգեբանական, 19 տեսական և 1 առաջին օգնության հարց։',
+                          'Всего 23 вопроса — 3 психологических, 19 теоретических и 1 по первой помощи.',
+                          '23 questions — 3 psychological, 19 driving theory, and 1 first aid.',
                         ),
                 ),
+                if (!study.demo) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    t(
+                      '${rules.seconds ~/ 60} րոպե։ Անցնելու համար անհրաժեշտ է ճիշտ պատասխանել բոլոր 3 հոգեբանական և գիտելիքների առնվազն 18 հարցի 20-ից։',
+                      '${rules.seconds ~/ 60} минут. Нужны верные ответы на все 3 психологических вопроса и минимум 18 из 20 вопросов на знание.',
+                      '${rules.seconds ~/ 60} minutes. Pass all 3 psychological questions and at least 18 of 20 knowledge questions.',
+                    ),
+                  ),
+                  Text(
+                    t(
+                      'Կիրառվում է ընդհանուր հայերեն A/B/C հարցաշարը։',
+                      'Используется общий армянский банк A/B/C.',
+                      'All listed categories use the shared Armenian A/B/C bank.',
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 16),
                 FilledButton(
                   key: const Key('start-exam'),
@@ -333,9 +407,14 @@ class _StudyNavigationState extends State<StudyNavigation> {
                       ? null
                       : study.active?.exam == true
                       ? resume
-                      : available.isEmpty || busy
+                      : !ready || busy
                       ? null
-                      : () => openSession(examTitle, available, exam: true),
+                      : () => openSession(
+                          examTitle,
+                          available,
+                          exam: true,
+                          customExam: !study.demo,
+                        ),
                   child: preparing.value == examTitle
                       ? GoodStartLoading(label: loading, compact: true)
                       : Text(
@@ -348,23 +427,62 @@ class _StudyNavigationState extends State<StudyNavigation> {
                                 ),
                         ),
                 ),
+                if (ready && study.active?.exam == true)
+                  TextButton(
+                    onPressed: busy
+                        ? null
+                        : () => openSession(
+                            examTitle,
+                            available,
+                            exam: true,
+                            customExam: !study.demo,
+                            restartExam: true,
+                          ),
+                    child: Text(
+                      t(
+                        'Սկսել նոր քննություն',
+                        'Начать новый экзамен',
+                        'Start a new exam',
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
         ),
-        if (available.isEmpty)
+        if (!ready && !study.demo)
           GoodStartEmptyState(
-            message: t(
-              'Քննության համար անհրաժեշտ է ամբողջական հաստատված հարցաշար։',
-              'Для экзамена требуется полный проверенный банк.',
-              'The mock exam needs a complete verified question bank.',
-            ),
+            key: const Key('mock-exam-unavailable'),
+            message: [
+              if (study.mockExam.psychological.length <
+                  MockExamPool.screeningCount)
+                t(
+                  'Քննության համար անհրաժեշտ է 3 հաստատված հոգեբանական հարց։ Հասանելի է՝ ${study.mockExam.psychological.length}։',
+                  'Нужны 3 проверенных психологических вопроса. Доступно: ${study.mockExam.psychological.length}.',
+                  'The exam needs 3 approved psychological questions. Available: ${study.mockExam.psychological.length}.',
+                ),
+              if (!study.mockExam.hasEnoughTheory)
+                t(
+                  'Քննության համար անհրաժեշտ է առնվազն 19 հաստատված տեսական հարց։',
+                  'Нужно не менее 19 проверенных вопросов по теории.',
+                  'The exam needs at least 19 verified driving theory questions.',
+                ),
+              if (study.mockExam.firstAid.isEmpty)
+                t(
+                  'Հաստատված առաջին օգնության հարցեր հասանելի չեն։',
+                  'Проверенные вопросы по первой помощи недоступны.',
+                  'Verified first-aid questions are unavailable.',
+                ),
+            ].join('\n'),
             actionLabel: t(
-              'Պաշտոնական հարցաշար',
-              'Официальный банк вопросов',
-              'Official question bank',
+              'Բացել վարժանքները',
+              'Открыть тренировку',
+              'Open practice tests',
             ),
-            onTap: () => openExternal(context, t, Uri.parse(study.source)),
+            onTap: () {
+              Navigator.of(context).pop();
+              openTests();
+            },
           ),
         Section(
           t('Քննությունների պատմություն', 'История экзаменов', 'Exam history'),
@@ -442,16 +560,14 @@ class GroupPicker extends StatelessWidget {
         child: DropdownButtonHideUnderline(
           child: DropdownButton<String>(
             isExpanded: true,
-            value: study.group,
+            key: const Key('license-category'),
+            value: study.licenseCategory,
             items: [
-              for (final group in study.rules.groups.entries)
-                DropdownMenuItem(
-                  value: group.key,
-                  child: Text((group.value as List).join(' / ')),
-                ),
+              for (final category in Study.licenseCategories)
+                DropdownMenuItem(value: category, child: Text(category)),
             ],
             onChanged: (value) {
-              if (value != null) study.setting('group', value);
+              if (value != null) study.setting('licenseCategory', value);
             },
             hint: Text(t('Կարգ', 'Категория', 'Category')),
           ),
@@ -466,6 +582,7 @@ class Catalog extends StatefulWidget {
     super.key,
     required this.study,
     required this.start,
+    required this.startPractice,
     required this.topics,
     required this.onMode,
     required this.preparing,
@@ -473,6 +590,7 @@ class Catalog extends StatefulWidget {
   });
   final Study study;
   final StartPractice start;
+  final ValueChanged<PracticeTest> startPractice;
   final bool topics;
   final ValueChanged<bool> onMode;
   final ValueListenable<String?> preparing;
@@ -501,20 +619,32 @@ class _CatalogState extends State<Catalog> {
   Widget buildCatalog(BuildContext context, String? pending) {
     final study = widget.study;
     final t = Words(study);
-    final groups = <String, List<Question>>{};
-    final catalog = study.catalog;
+    if (topics) return buildTopics(study, t, pending);
+    if (study.practiceTests.isNotEmpty) {
+      return buildNumberedCatalog(study, t, pending);
+    }
+    final groups = <(bool, String), List<Question>>{};
+    final review = !topics && study.reviewQuestions.isNotEmpty;
+    final catalog = review ? study.reviewQuestions : study.catalog;
     final primer = catalog.any((q) => q.instructional);
     for (final q in catalog) {
-      for (final group in topics ? [q.topic] : q.sets) {
-        (groups[group] ??= []).add(q);
+      final number = q.officialGroup;
+      if (!topics && number != null) {
+        (groups[(true, '$number')] ??= []).add(q);
+      } else {
+        for (final group in topics ? [q.topic] : q.sets) {
+          (groups[(false, group)] ??= []).add(q);
+        }
       }
     }
     final keys = groups.keys.toList()
-      ..sort(
-        (a, b) => (int.tryParse(a) ?? 0).compareTo(int.tryParse(b) ?? 0) == 0
-            ? a.compareTo(b)
-            : (int.tryParse(a) ?? 0).compareTo(int.tryParse(b) ?? 0),
-      );
+      ..sort((a, b) {
+        if (a.$1 != b.$1) return a.$1 ? -1 : 1;
+        final numberOrder = (int.tryParse(a.$2) ?? 0).compareTo(
+          int.tryParse(b.$2) ?? 0,
+        );
+        return numberOrder == 0 ? a.$2.compareTo(b.$2) : numberOrder;
+      });
     final states = [
       t('Բոլորը', 'Все', 'All'),
       t('Նոր', 'Новые', 'New'),
@@ -522,33 +652,30 @@ class _CatalogState extends State<Catalog> {
       t('Ավարտված', 'Завершённые', 'Completed'),
     ];
     final contents = <Widget>[];
-    for (final key in keys) {
-      final questions = groups[key]!;
-      final title = topics ? key : t('Թեստ $key', 'Тест $key', 'Test $key');
-      final ids = questions.map((q) => q.identity).toSet();
-      final visited = study.responses
-          .where((a) => ids.contains(a.question.identity))
-          .map((a) => a.question.identity)
-          .toSet();
-      final active = study.active;
-      if (active != null) {
-        visited.addAll(
-          active.answers.keys
-              .map((i) => active.questions[i].identity)
-              .where(ids.contains),
+    final responses = study.responses.map((a) => a.question.identity).toSet();
+    final active = study.active;
+    if (active != null) {
+      responses.addAll(
+        active.answers.keys.map((i) => active.questions[i].identity),
+      );
+    }
+    for (final (official, label) in keys) {
+      final questions = groups[(official, label)]!;
+      if (official) {
+        questions.sort(
+          (a, b) => (a.officialNumber ?? 0).compareTo(b.officialNumber ?? 0),
         );
       }
-      final last = study.history.reversed
-          .where(
-            (s) =>
-                s.label == title &&
-                !s.exam &&
-                s.questions.first.language == study.language,
-          )
-          .firstOrNull;
-      final status = last != null || visited.length == questions.length
+      final title = topics
+          ? label
+          : official
+          ? t('Խումբ $label', 'Группа $label', 'Group $label')
+          : t('Թեստ $label', 'Тест $label', 'Test $label');
+      final ids = questions.map((q) => q.identity).toSet();
+      final visited = ids.where(responses.contains).length;
+      final status = visited == questions.length
           ? 3
-          : visited.isNotEmpty || active?.label == title
+          : visited > 0
           ? 2
           : 1;
       if (!title.toLowerCase().contains(search) ||
@@ -563,8 +690,13 @@ class _CatalogState extends State<Catalog> {
               ? Icons.task_alt
               : Icons.assignment_outlined,
           title: title,
-          status: states[status],
-          progress: status == 2 ? visited.length / questions.length : null,
+          status: t(
+            '${questions.length} հարց',
+            '${questions.length} вопросов',
+            '${questions.length} questions',
+          ),
+          progress: visited > 0 ? visited / questions.length : null,
+          actionLabel: official ? t('Սկսել', 'Начать', 'Start') : null,
           loadingLabel: pending == title
               ? t('Բեռնվում է…', 'Загрузка…', 'Loading…')
               : null,
@@ -578,26 +710,19 @@ class _CatalogState extends State<Catalog> {
         Section(
           topics
               ? t('Սովորել ըստ թեմաների', 'Учить по темам', 'Study by topic')
-              : t('Ընտրիր թեստը', 'Выбери тест', 'Choose a test'),
+              : t('Վարորդական թեստեր', 'Водительские тесты', 'Driving tests'),
         ),
-        Text(
-          t('Վարորդական իրավունքի կարգը', 'Категория прав', 'Licence category'),
-        ),
-        GroupPicker(study: study),
-        SegmentedButton<bool>(
-          segments: [
-            ButtonSegment(
-              value: false,
-              label: Text(t('Թեստեր', 'Тесты', 'Tests')),
+        if (!review) ...[
+          Text(
+            t(
+              'Վարորդական իրավունքի կարգը',
+              'Категория прав',
+              'Licence category',
             ),
-            ButtonSegment(
-              value: true,
-              label: Text(t('Թեմաներ', 'Темы', 'Topics')),
-            ),
-          ],
-          selected: {topics},
-          onSelectionChanged: (values) => widget.onMode(values.single),
-        ),
+          ),
+          GroupPicker(study: study),
+        ],
+        modePicker(t),
         if (groups.length > 6)
           Row(
             children: [
@@ -661,13 +786,183 @@ class _CatalogState extends State<Catalog> {
         ...contents,
         if (!topics)
           GoodStartSecondaryButton(
-            label: t('Փորձնական քննություն', 'Пробный экзамен', 'Mock exam'),
+            label: practiceExamTitle(t),
             icon: Icons.timer_outlined,
             onTap: widget.onExam,
           ),
       ],
     );
   }
+
+  Widget buildTopics(Study study, Words t, String? pending) {
+    Widget topic({
+      required String id,
+      required String title,
+      required String description,
+      required String unavailable,
+      required IconData icon,
+      required List<Question> questions,
+    }) => GoodStartTestCard(
+      key: Key(id),
+      title: title,
+      icon: icon,
+      status: questions.isEmpty
+          ? '$description\n$unavailable'
+          : '$description\n${t('${questions.length} հարց', '${questions.length} вопросов', '${questions.length} questions')}',
+      loadingLabel: pending == title
+          ? t('Բեռնվում է…', 'Загрузка…', 'Loading…')
+          : null,
+      onTap: pending != null
+          ? null
+          : () {
+              if (questions.isEmpty) {
+                showAbout(context, title, unavailable);
+              } else {
+                widget.start(title, questions);
+              }
+            },
+    );
+    return StudyPage(
+      storageKey: 'topics',
+      children: [
+        Section(t('Թեմաներ', 'Темы', 'Topics')),
+        modePicker(t),
+        topic(
+          id: 'psychological-topic',
+          title: t(
+            'Հոգեբանական հարցեր',
+            'Психологические вопросы',
+            'Psychological Questions',
+          ),
+          description: t(
+            'Դալտոնիզմի և հոգեբանական վարժանքներ',
+            'Упражнения на цветовосприятие и психологические тренировки',
+            'Color-vision and psychological practice',
+          ),
+          unavailable: t(
+            'Հաստատված հարցեր և նկարների օգտագործման թույլտվություն դեռ հասանելի չեն։',
+            'Проверенные вопросы и разрешение на использование изображений пока недоступны.',
+            'Verified questions and permission to bundle the images are still needed.',
+          ),
+          icon: Icons.visibility_outlined,
+          questions: study.mockExam.psychological,
+        ),
+        topic(
+          id: 'first-aid-topic',
+          title: t(
+            'Առաջին օգնության հարցեր',
+            'Вопросы по первой помощи',
+            'First Aid Questions',
+          ),
+          description: t(
+            'Վարժվիր առաջին օգնության հարցերով',
+            'Тренируйтесь отвечать на вопросы по первой помощи',
+            'Practice first-aid questions',
+          ),
+          unavailable: t(
+            'Այս տարբերակում հարցեր հասանելի չեն։',
+            'В этой версии вопросы недоступны.',
+            'First-aid questions are unavailable in this build.',
+          ),
+          icon: Icons.medical_services_outlined,
+          questions: study.mockExam.firstAid,
+        ),
+      ],
+    );
+  }
+
+  Widget buildNumberedCatalog(Study study, Words t, String? pending) {
+    final tests = study.practiceTests;
+    final currentIds = tests.map((test) => test.id).toSet();
+    final olderDrafts = [
+      for (final draft in study.practiceDrafts)
+        if (!currentIds.contains(draft.testId))
+          PracticeTest(draft.version, draft.testNumber!, draft.questions),
+    ];
+    final latest = {for (final result in study.history) ?result.testId: result};
+    final visible = tests.where(
+      (test) => practiceTitle(t, test.number).toLowerCase().contains(search),
+    );
+    Widget row(PracticeTest test, {bool archived = false}) {
+      final draft = study.practiceDraft(test.id);
+      final result = latest[test.id];
+      final count = test.questions.length;
+      final progress = draft != null
+          ? draft.answers.length / count
+          : result != null
+          ? result.correct / count
+          : 0.0;
+      final detail = draft != null
+          ? t(
+              'Պատասխանված՝ ${draft.answers.length}/$count',
+              'Отвечено: ${draft.answers.length}/$count',
+              'Answered ${draft.answers.length}/$count',
+            )
+          : result != null
+          ? t(
+              'Արդյունք՝ ${result.correct}/$count',
+              'Результат: ${result.correct}/$count',
+              'Score ${result.correct}/$count',
+            )
+          : t('Չսկսված', 'Не начат', 'Not started');
+      return GoodStartPracticeCard(
+        key: ValueKey('practice-${test.id}'),
+        title: practiceTitle(t, test.number),
+        subtitle:
+            'A, B, C • ${t('$count հարց', '$count вопросов', '$count questions')}',
+        detail: archived ? '$detail • ${test.version}' : detail,
+        progress: progress,
+        completed: draft == null && result != null,
+        started: draft != null || result != null,
+        loadingLabel: pending == test.id
+            ? t('Բեռնվում է…', 'Загрузка…', 'Loading…')
+            : null,
+        onTap: pending == null ? () => widget.startPractice(test) : null,
+      );
+    }
+
+    return StudyPage(
+      storageKey: 'catalog',
+      children: [
+        Section(t('Թեստեր', 'Тесты', 'Tests')),
+        GroupPicker(study: study),
+        modePicker(t),
+        TextField(
+          onChanged: (value) =>
+              setState(() => search = value.trim().toLowerCase()),
+          decoration: InputDecoration(
+            prefixIcon: const Icon(Icons.search),
+            hintText: t('Որոնել թեստը', 'Найти тест', 'Find a test'),
+          ),
+        ),
+        for (final test in visible) row(test),
+        if (visible.isEmpty)
+          GoodStartEmptyState(
+            icon: Icons.search_off_rounded,
+            message: t('Արդյունք չկա', 'Ничего не найдено', 'No matches'),
+          ),
+        if (olderDrafts.isNotEmpty && search.isEmpty) ...[
+          Section(
+            t(
+              'Նախորդ տարբերակի թեստեր',
+              'Тесты прошлой версии',
+              'Tests from previous versions',
+            ),
+          ),
+          for (final test in olderDrafts) row(test, archived: true),
+        ],
+      ],
+    );
+  }
+
+  Widget modePicker(Words t) => SegmentedButton<bool>(
+    segments: [
+      ButtonSegment(value: false, label: Text(t('Թեստեր', 'Тесты', 'Tests'))),
+      ButtonSegment(value: true, label: Text(t('Թեմաներ', 'Темы', 'Topics'))),
+    ],
+    selected: {topics},
+    onSelectionChanged: (values) => widget.onMode(values.single),
+  );
 }
 
 class QuestionLibrary extends StatefulWidget {
@@ -956,6 +1251,23 @@ class SettingsPage extends StatelessWidget {
                 onChanged: (value) => study.setting('haptics', value),
               ),
             ),
+            Card(
+              child: SwitchListTile(
+                key: const Key('sound-effects'),
+                title: Text(
+                  t('Ձայնային էֆեկտներ', 'Звуковые эффекты', 'Sound Effects'),
+                ),
+                subtitle: Text(
+                  t(
+                    'Վարժության պատասխանների համար',
+                    'Для ответов в тренировке',
+                    'For practice answers',
+                  ),
+                ),
+                value: study.soundEffects,
+                onChanged: (value) => study.setting('soundEffects', value),
+              ),
+            ),
             ReminderSettings(study: study),
             StudyTile(
               icon: Icons.download_done_outlined,
@@ -1153,6 +1465,63 @@ Future<void> openExternal(BuildContext context, Words t, Uri uri) async {
     );
   }
 }
+
+String practiceExamTitle(Words t) => t(
+  'Վարորդական տեսական քննություն',
+  'Теоретический экзамен по вождению',
+  'Driving theory exam',
+);
+
+String practiceTitle(Words t, int number) =>
+    t('Թեստ $number', 'Тест $number', 'Test $number');
+
+enum PracticeChoice { resume, restart }
+
+Future<PracticeChoice?> resumePracticeDialog(BuildContext context, Words t) =>
+    showDialog<PracticeChoice>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: Text(
+          t('Կիսատ թողած թեստ', 'Незавершённый тест', 'Unfinished test'),
+        ),
+        content: Text(
+          t(
+            'Դուք այս թեստը դեռ չեք ավարտել։ Ցանկանո՞ւմ եք շարունակել այնտեղից, որտեղ կանգ եք առել, թե՞ սկսել նորից։\n\nՆորից սկսելու դեպքում այս կիսատ փորձի պատասխանները կջնջվեն։',
+            'Продолжить с того места, где вы остановились, или начать заново?\n\nПри перезапуске ответы текущей попытки будут сброшены.',
+            'Resume where you left off or start over?\n\nStarting over clears the answers from this unfinished attempt.',
+          ),
+        ),
+        actions: [
+          SizedBox(
+            width: double.infinity,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                FilledButton(
+                  key: const Key('practice-resume'),
+                  onPressed: () =>
+                      Navigator.pop(context, PracticeChoice.resume),
+                  child: Text(t('Շարունակել', 'Продолжить', 'Resume')),
+                ),
+                const SizedBox(height: 6),
+                OutlinedButton(
+                  key: const Key('practice-restart'),
+                  onPressed: () =>
+                      Navigator.pop(context, PracticeChoice.restart),
+                  child: Text(t('Սկսել նորից', 'Начать заново', 'Start over')),
+                ),
+                TextButton(
+                  key: const Key('practice-cancel'),
+                  onPressed: () => Navigator.pop(context),
+                  child: Text(t('Չեղարկել', 'Отмена', 'Cancel')),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
 
 Future<bool> confirm(BuildContext context, String title, String action) async =>
     await showDialog<bool>(

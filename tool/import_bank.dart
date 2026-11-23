@@ -71,6 +71,7 @@ void main(List<String> args) {
     throw const FormatException('The export contains no questions.');
   }
   final seen = <String>{};
+  final officialNumbers = <(String, String, int, int)>{};
   final prompts = <String, Map<String, dynamic>>{};
   final images = <String, File>{};
   final questions = <Map<String, dynamic>>[];
@@ -95,6 +96,20 @@ void main(List<String> args) {
         if (value is! int || value < 1) {
           throw FormatException('Missing positive $field in PDF question $id.');
         }
+      }
+    }
+    final official = officialGroupOf(row['source']);
+    if (official != null) {
+      if (official.category != group ||
+          official.language != language ||
+          official.group != row['sourceGroup']) {
+        throw FormatException(
+          'Official source and question metadata differ for $id.',
+        );
+      }
+      final number = row['number'] as int;
+      if (!officialNumbers.add((language, group, official.group, number))) {
+        throw FormatException('Repeated official question number for $id.');
       }
     }
     if (row['explanation'] != null) {
@@ -155,12 +170,13 @@ void main(List<String> args) {
     final signature = jsonEncode([
       language,
       group,
+      official?.group,
       normalize(prompt),
       rowImage,
       normalizedOptions,
     ]);
     final duplicate = prompts[signature];
-    if (duplicate != null) {
+    if (duplicate != null && official == null) {
       throw FormatException(
         '${duplicate['id']} and $id share a question. Combine their set memberships and check their answer keys.',
       );

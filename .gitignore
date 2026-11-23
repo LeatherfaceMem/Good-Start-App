@@ -48,3 +48,7 @@ app.*.map.json
 .widget_preview/
 
 .backups/
+/assets/official_review/*
+!/assets/official_review/.gitkeep
+/assets/psychological_review/*
+!/assets/psychological_review/.gitkeep

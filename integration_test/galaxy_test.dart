@@ -43,8 +43,21 @@ void main() {
       }
 
       Finder key(String name) => find.byKey(Key(name));
-      await tester.pumpWidget(GoodStart(study: study));
-      await finishSplash(tester);
+      Future<void> openApp() async {
+        await tester.pumpWidget(GoodStart(study: study));
+        await finishSplash(tester);
+      }
+
+      if (kProfileMode) {
+        HttpOverrides.global = null;
+        try {
+          await binding.watchPerformance(openApp, reportKey: 'splash');
+        } finally {
+          HttpOverrides.global = OfflineHttp();
+        }
+      } else {
+        await openApp();
+      }
       await waitFor(tester, find.text('Սովորիր վարելու կանոնները'));
       for (var i = 0; i < 3; i++) {
         await tap(key('onboarding-next'));
@@ -204,7 +217,13 @@ void main() {
     await waitFor(tester, topics);
     await tester.tap(topics);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Լուսացույց և ազդանշաններ'));
+    expect(find.byKey(const Key('psychological-topic')), findsOneWidget);
+    expect(find.byKey(const Key('first-aid-topic')), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('open-practice')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Թեստ 1'));
     await waitFor(tester, find.byKey(const Key('answer-0')));
     final diagram = find.byWidgetPredicate(
       (w) =>

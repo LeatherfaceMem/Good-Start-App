@@ -2,13 +2,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:lottie/lottie.dart';
 
 import 'branding.dart';
 import 'study.dart';
 import 'navigation.dart';
 import 'visuals.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(
@@ -16,6 +17,19 @@ void main() {
       await rootBundle.loadString('assets/animations/LICENSE-LottieFiles.txt'),
     );
   });
+  if (!WidgetsBinding
+      .instance
+      .platformDispatcher
+      .accessibilityFeatures
+      .disableAnimations) {
+    try {
+      await AssetLottie(carAsset).load();
+    } catch (error, stack) {
+      FlutterError.reportError(
+        FlutterErrorDetails(exception: error, stack: stack),
+      );
+    }
+  }
   runApp(const GoodStart());
 }
 

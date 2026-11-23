@@ -76,4 +76,23 @@ void main() {
     row['answerReview'] = 'Synthetic corrected source for test';
     expect(prepareBank(write()).content['questions'], hasLength(1));
   });
+
+  test(
+    'preserves official positions and rejects duplicate group positions',
+    () {
+      row['source'] = 'https://roadpolice.am/exam/abc/hy/2.pdf?v=1';
+      final other = {
+        ...row,
+        'id': 'test-q2',
+        'source': 'https://roadpolice.am/exam/abc/hy/3.pdf?v=1',
+        'sourceGroup': 3,
+      };
+      export['questions'] = [row, other];
+      expect(prepareBank(write()).content['questions'], hasLength(2));
+      other['sourceGroup'] = 2;
+      expect(() => prepareBank(write()), throwsFormatException);
+      other['source'] = row['source'];
+      expect(() => prepareBank(write()), throwsFormatException);
+    },
+  );
 }

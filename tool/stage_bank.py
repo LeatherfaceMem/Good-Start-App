@@ -10,7 +10,8 @@ from pathlib import Path
 from shutil import copyfile
 from urllib.parse import urlparse
 
-NUMBER = re.compile(r"^(\d+)[.)]\s*(.*)$")
+# A decimal at the start of a wrapped line (for example, 3.5) is still text.
+NUMBER = re.compile(r"^(\d+)[.)](?:\s+(.*)|$)")
 ANSWER = re.compile(r"^(?:Պատ\.|Պատասխան|Answer|Ответ)\s*[.:`՛՝]*\s*(\d+)\s*$", re.I)
 FOOTER = re.compile(r"^(?:Էջ|page|стр\.?)\s+\d+\s*/\s*\d+\s*$", re.I)
 TOTAL = re.compile(r"^(\d+)\s+(?:հարց|questions?|вопрос\w*)$", re.I)
@@ -19,7 +20,7 @@ TOTAL = re.compile(r"^(\d+)\s+(?:հարց|questions?|вопрос\w*)$", re.I)
 def parse_block(lines):
     """Read explicit, printed option order and answer marker from one row."""
     question_number, first = NUMBER.fullmatch(lines[0]["text"]).groups()
-    prompt, options, printed, problems = [first], [], [], []
+    prompt, options, printed, problems = [first or ""], [], [], []
     option_labels = []
     for line in lines[1:]:
         text = line["text"]
@@ -29,7 +30,7 @@ def parse_block(lines):
             problems.append("Unexpected text after the answer marker")
         elif 65 <= line["x0"] <= 75 and (option := NUMBER.fullmatch(text)):
             option_labels.append(int(option[1]))
-            options.append([option[2]])
+            options.append([option[2] or ""])
         elif options:
             options[-1].append(text)
         else:
@@ -75,6 +76,7 @@ def stage_pdf(args, destination):
             for start, end in zip(headings, headings[1:] + [len(lines)]):
                 block = lines[start:end]
                 number, prompt, options, key, problems = parse_block(block)
+                extraction_issues = list(problems)
                 lower = block[0]["top"]
                 upper = lines[end]["top"] if end < len(lines) else page.height - 32
                 images = [
@@ -121,6 +123,7 @@ def stage_pdf(args, destination):
                     "sets": [],
                     "verificationReference": f"{document}, p. {page.page_number}, question {number}, printed answer" if key is not None else None,
                     "verified": False,
+                    "extractionIssues": extraction_issues,
                     "reviewReasons": problems,
                 })
             if len(used) != len(page.images):

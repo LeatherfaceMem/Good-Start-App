@@ -1,9 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lottie/lottie.dart';
 
 const logoAsset = 'assets/brand/good_start_logo_transparent.png';
 const iconAsset = 'assets/brand/good_start_app_icon_1024.png';
 const carAsset = 'assets/animations/good_start_car_loading.json';
+const _brandRevealDuration = Duration(milliseconds: 2400);
+Interval _revealBetween(int start, int end) => Interval(
+  start / _brandRevealDuration.inMilliseconds,
+  end / _brandRevealDuration.inMilliseconds,
+  curve: Curves.easeOutCubic,
+);
 const _layers = [
   'assets/brand/good_start_shield_layer.png',
   'assets/brand/good_start_good_layer.png',
@@ -65,7 +72,7 @@ class _GoodStartSplashScreenState extends State<GoodStartSplashScreen>
     ..addStatusListener(_carStatus);
   late final reveal = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1480),
+    duration: _brandRevealDuration,
   )..addStatusListener(_logoStatus);
   bool started = false;
   bool showingLogo = false;
@@ -86,7 +93,7 @@ class _GoodStartSplashScreenState extends State<GoodStartSplashScreen>
   void _play(LottieComposition composition) {
     if (!mounted || started || showingLogo || completed) return;
     started = true;
-    car.duration = composition.duration;
+    car.duration = composition.duration * .9;
     car.forward();
   }
 
@@ -120,76 +127,77 @@ class _GoodStartSplashScreenState extends State<GoodStartSplashScreen>
   @override
   Widget build(BuildContext context) {
     final reduced = MediaQuery.disableAnimationsOf(context);
-    return AnimatedBuilder(
-      animation: reveal,
-      builder: (_, child) => Opacity(
-        opacity:
-            1 -
-            const Interval(
-              .86,
-              1,
-              curve: Curves.easeInOut,
-            ).transform(reveal.value),
-        child: child,
-      ),
-      child: ColoredBox(
-        color: Colors.black,
-        child: SafeArea(
-          child: LayoutBuilder(
-            builder: (context, bounds) {
-              final width = (bounds.biggest.shortestSide * .87).clamp(
-                0.0,
-                340.0,
-              );
-              return Center(
-                child: reduced
-                    ? Image.asset(
-                        logoAsset,
-                        width: width,
-                        semanticLabel: 'Good Start',
-                      )
-                    : Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          AnimatedBuilder(
-                            animation: reveal,
-                            builder: (context, child) => reveal.value >= .24
-                                ? const SizedBox.shrink()
-                                : Opacity(
-                                    opacity:
-                                        1 -
-                                        const Interval(
-                                          0,
-                                          .24,
-                                        ).transform(reveal.value),
-                                    child: child,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: AbsorbPointer(
+        child: AnimatedBuilder(
+          animation: reveal,
+          builder: (_, child) => Opacity(
+            opacity: 1 - _revealBetween(2050, 2400).transform(reveal.value),
+            child: child,
+          ),
+          child: ColoredBox(
+            color: Colors.black,
+            child: SafeArea(
+              child: LayoutBuilder(
+                builder: (context, bounds) {
+                  final width = (bounds.biggest.shortestSide * .87).clamp(
+                    0.0,
+                    340.0,
+                  );
+                  return Center(
+                    child: reduced
+                        ? Image.asset(
+                            logoAsset,
+                            width: width,
+                            semanticLabel: 'Good Start',
+                          )
+                        : Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              AnimatedBuilder(
+                                animation: reveal,
+                                builder: (context, child) => reveal.value >= .1
+                                    ? const SizedBox.shrink()
+                                    : Opacity(
+                                        opacity:
+                                            1 -
+                                            _revealBetween(
+                                              0,
+                                              240,
+                                            ).transform(reveal.value),
+                                        child: child,
+                                      ),
+                                child: SizedBox.square(
+                                  dimension: width,
+                                  child: Lottie.asset(
+                                    carAsset,
+                                    controller: car,
+                                    repeat: false,
+                                    frameRate: FrameRate.composition,
+                                    onLoaded: _play,
+                                    fit: BoxFit.contain,
+                                    errorBuilder: (_, _, _) {
+                                      WidgetsBinding.instance
+                                          .addPostFrameCallback(
+                                            (_) => _showLogo(),
+                                          );
+                                      return const SizedBox.shrink();
+                                    },
                                   ),
-                            child: SizedBox.square(
-                              dimension: width,
-                              child: Lottie.asset(
-                                carAsset,
-                                controller: car,
-                                repeat: false,
-                                onLoaded: _play,
-                                fit: BoxFit.contain,
-                                errorBuilder: (_, _, _) {
-                                  WidgetsBinding.instance.addPostFrameCallback(
-                                    (_) => _showLogo(),
-                                  );
-                                  return const SizedBox.shrink();
-                                },
+                                ),
                               ),
-                            ),
+                              if (showingLogo)
+                                GoodStartAnimatedLogo(
+                                  animation: reveal,
+                                  width: width,
+                                ),
+                            ],
                           ),
-                          if (showingLogo)
-                            GoodStartAnimatedLogo(
-                              animation: reveal,
-                              width: width,
-                            ),
-                        ],
-                      ),
-              );
-            },
+                  );
+                },
+              ),
+            ),
           ),
         ),
       ),
@@ -209,10 +217,10 @@ class GoodStartAnimatedLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const intervals = [
-      Interval(.04, .49, curve: Curves.easeOutCubic),
-      Interval(.23, .63, curve: Curves.easeOutCubic),
-      Interval(.39, .75, curve: Curves.easeOutCubic),
+    final intervals = [
+      _revealBetween(0, 520),
+      _revealBetween(520, 760),
+      _revealBetween(760, 1080),
     ];
     return SizedBox.square(
       dimension: width,
@@ -245,7 +253,10 @@ class GoodStartAnimatedLogo extends StatelessWidget {
                                 child: child,
                               )
                             : Transform.translate(
-                                offset: Offset(0, (1 - value) * 9),
+                                offset: Offset(
+                                  0,
+                                  index == 2 ? (1 - value) * 9 : 0,
+                                ),
                                 child: child,
                               ),
                       );
@@ -261,10 +272,9 @@ class GoodStartAnimatedLogo extends StatelessWidget {
             child: AnimatedBuilder(
               animation: animation,
               builder: (_, child) {
-                final value = const Interval(
-                  .59,
-                  .79,
-                  curve: Curves.easeOutCubic,
+                final value = _revealBetween(
+                  1080,
+                  1500,
                 ).transform(animation.value);
                 return Opacity(
                   opacity: value,

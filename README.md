@@ -2,7 +2,7 @@
 
 Good Start is an offline-first Flutter app for an Armenian driving school. It defaults to Armenian and offers Russian and English. It uses a local SQLite database for its installed question bank, active attempt, exam history, bookmarks and settings.
 
-Version 1.1 uses the supplied layered logo and the original 2.78-second car composition on cold start. The composition duration comes from Lottie at runtime. The same car loops during actual loading. Reduced-motion mode skips the extended animation. The launcher icons come from the supplied 1024-pixel icon. The animation's terms and credit are bundled and appear under About → View licenses. [Loading 49 | Car Types by Jeffrey Christopher](https://lottiefiles.com/free-animation/loading-49-car-types-svfruKtsBv) · [Lottie Simple License](https://lottiefiles.com/page/license)
+Good Start preloads the supplied car composition on cold start. Its 139 frames at 50 fps play once over about 2.5 seconds. Animation completion starts the shield, GOOD, START, and Armenian subtitle reveals in sequence. The completed branding holds for 550 ms before the 350 ms transition into the app. The same car loops during actual loading. Reduced-motion mode skips the extended animation. The launcher icons come from the supplied 1024-pixel icon. The animation's terms and credit are bundled and appear under About → View licenses. [Loading 49 | Car Types by Jeffrey Christopher](https://lottiefiles.com/free-animation/loading-49-car-types-svfruKtsBv) · [Lottie Simple License](https://lottiefiles.com/page/license)
 
 ## Galaxy A54 over Wi-Fi
 
@@ -63,11 +63,15 @@ Use the same signing identity for subsequent updates. Build the Play upload arti
 - The production release APK installed and launched on the Galaxy A54. Device captures show the moving car and layered logo on cold start. The app returned from the background in the same process.
 - A 32-frame Galaxy profile sample of Home-to-catalog navigation measured 8.5 ms build and 12.9 ms raster at the 90th percentile. The sample covers that navigation interaction.
 
+The startup follow-up passed eight host tests and both isolated Galaxy A54 QA scenarios. The profile run captured 47 splash frames with 2.5 ms build and 11.8 ms raster at the 90th percentile. It recorded one build budget miss and two raster budget misses. The release cold-launch recording shows the system shield, car, wordmark, Armenian subtitle, and home screen in order. The release build resumed in the same process after backgrounding.
+
 ## Question bank
 
 The app ships 12 original Armenian Good Start exercises in three practice sets, with two original diagrams. Each answer and explanation points to the applicable clause of Government Decision 955-N. The catalog labels these as Good Start exercises. The starter questions are in Armenian when the interface is set to Russian or English. [Armenian road rules, Decision 955-N](https://www.arlis.am/hy/acts/212587)
 
 ### Official bank review, 20 November 2026
+
+The [20-group review report](docs/official-bank-review.md) includes the direct download and SQLite staging workflow, cover counts, extracted keys and diagram counts for every group, and the publication prerequisites. The catalog uses official group numbers and question order from approved PDF records. Existing Good Start exercise sets use their own labels.
 
 The current Road Police index links 100 PDFs. Each licence group has ten documents in Armenian, Russian, English, Arabic and Persian. All 20 Armenian PDFs were staged locally along with an additional English D/T sample.
 
@@ -76,14 +80,29 @@ The current Road Police index links 100 PDFs. Each licence group has ten documen
 | Extracted into the review workspace | 1,050 | 1,380 |
 | Printed answer markers captured | 1,050 | 1,380 |
 | Diagram crops associated with a question | 715 | 796 |
-| Official questions approved and imported into the app | 0 | 0 |
-| Official questions awaiting review and excluded from the build | 1,050 | 1,380 |
+| Official questions approved for production | 0 | 0 |
+| Official questions excluded from production | 1,050 | 1,380 |
 
 All extracted Armenian knowledge questions had printed answer markers. The automated page and question counts reconciled with the PDF covers. Editorial approval, diagram and answer checks, statutory section tags, and permission to redistribute the bank text and diagrams are still pending. Official psychological screening questions and answers remain a separate source requirement. Armenia’s copyright exception covers legal acts. Reuse rights for the question-bank compilation and diagrams remain unconfirmed. [Road Police index](https://roadpolice.am/hy/viv-exam) · [Armenian copyright law](https://www.arlis.am/hy/acts/86179)
 
 The Autoschool V1/V2 catalogs use numbered practice sets and separate topic pages. Pro Drive’s October edition lists several different group counts, including 55 for A/B/C group 8 where the current Ministry PDF lists 53. TesakanTest identifies its English practice set as the previous edition. Varordakan’s November totals match the extracted totals. These sites were used for comparison. No redistribution grant was established for their content. [Autoschool V1](https://autoschool.site/Home/Tests?version=0) · [Autoschool V2](https://autoschool.site/Home/Tests?version=1) · [Autoschool topics](https://autoschool.site/Home/Topics?version=1) · [Pro Drive](https://prodrive.am/theory) · [A/B/C group 8 PDF](https://roadpolice.am/exam/abc/hy/8.pdf?v=1793943084) · [TesakanTest](https://www.tesakantest.am/?lang=en) · [Varordakan](https://varordakan.am/en/tests/)
 
 Government Decision 385-N sets three screening questions, twenty knowledge questions distributed 2/15/2/1 across statutory sections, a 30-minute limit and an 18/20 pass threshold after screening. The rules remain in `assets/questions/exam_rules.json`. Official mock exam start requires enough verified questions in each section for the selected licence group and language. The automated device suite uses four clearly labeled fixtures and a short exam in an isolated QA database. [Decision 385-N, annex 1 §§14–20](https://www.arlis.am/hy/acts/227433)
+
+### Internal Armenian A/B/C build
+
+Use the validated local snapshot to prepare the internal practice bank. The verifier checks the ten Armenian links against the live index, then compares the SQLite records with the cached PDFs. It checks printed text, option order, answers, diagram placement and raster pixels. The report is written to `build/abc-review-validation.json`.
+
+See the [A/B/C internal validation report](docs/abc-internal-review.md) for the group totals and build details.
+
+```powershell
+python -m pip install "PyMuPDF==1.26.7" "pdfplumber==0.11.9" "pypdfium2==5.13.0" "pypdf==6.21.4"
+python tool/prepare_review_bank.py build/question-review/official-2026-11-20-validated --check-live
+flutter build apk --debug --flavor review
+flutter test --no-uninstall --flavor reviewqa -d <device-id> integration_test/review_bank_test.dart
+```
+
+The `review` debug flavor uses `am.goodstart.good_start` and the existing debug database. Install with `adb install -r` using the same signing identity. The `reviewqa` flavor uses `am.goodstart.good_start.reviewqa` for device tests. The generated bank is Git-ignored, and both flavors are debug-only. Production and the existing QA flavor build without these assets. The numbered practice catalog splits the verified bank into consecutive sets of up to 20 questions. Each test has its own unfinished attempt, and older full-group attempts remain available from Home. Official mock exam eligibility still requires the statutory section tags and verified screening questions. See the [numbered practice and screening audit report](docs/abc-numbered-practice.md).
 
 ### Stage and publish an approved revision
 
@@ -104,10 +123,30 @@ The staging commands produce `review.json` and diagram crops outside the app ass
 - Each row needs an `id` stable within its language, `language` (`hy`, `ru` or `en`), `group` (`ABC` or `DT`), `section` (`psychological`, `law`, `traffic`, `vehicle` or `firstAid`), `topic`, `prompt`, two to five ordered `options`, a zero-based `key`, `verified: true`, `source` and `verificationReference`. PDF rows also require `sourceDocument`, `sourcePage`, `sourceGroup` and `number`. `sets` assigns numbered practice tests.
 - Keep the staged `printedKey` when present. A changed key needs documented `answerReview` evidence. Add `explanationReference` for an explanation and the local filename in `image` for a diagram.
 
-The publishing tool rejects duplicate question identities and equivalent prompts and options, unresolved review flags, invalid keys and invalid diagram files. The SQLite schema and database paths are compatible with version 1.0. New banks install by version, while saved attempts retain the original questions and keys. Older bank records remain available for historical bookmarks and results.
+The publishing tool rejects duplicate question identities, repeated official positions, unresolved review flags, invalid keys and invalid diagram files. Official questions retain their positions even when similar questions recur in another group. The SQLite schema and database paths are compatible with version 1.0. New banks install by version, while saved attempts retain the original questions and keys. Older bank records remain available for historical bookmarks and results.
 
 Good Start course, address and contact details require school-provided information.
 
 Edit `assets/school.json` to supply them. `about`, `address`, course `title` and `description`, and social link `title` accept a string or an object keyed by `hy`, `ru` and `en`. Each social link also needs a `url`. Set `phone`, `email`, `mapUrl` and `privacyUrl` when those details are available.
 
 The app accepts `goodstart://app/tests`, `goodstart://app/topics`, `goodstart://app/exam`, `goodstart://app/progress` and `goodstart://app/more`. Daily reminders are opt-in and use the device’s local time and notification authorization. Android schedules them inexactly.
+
+## iOS validation
+
+The existing iOS Runner uses the same Dart code, brand assets, Armenian font, SQLite repository and exam rules as Android. The launch and Flutter host storyboards both use black. The Runner has an iOS 15.0 deployment target, the `am.goodstart.goodStart` bundle ID, the Good Start app icon and the `goodstart` URL scheme. The resolved SQLite, notification, time-zone and external URL plugins declare iOS support. Native notification delegation and Apple signing live in the iOS Runner.
+
+From this same checkout on macOS with Xcode configured:
+
+```bash
+flutter doctor -v
+flutter pub get
+open -a Simulator
+flutter devices
+flutter run -d <ios_device_id>
+flutter build ios --simulator
+open ios/Runner.xcworkspace
+flutter build ios
+flutter build ipa
+```
+
+Set the Apple Development Team in the Runner target before signing for an iPhone. Configure the App Store Connect record and distribution signing before building the IPA. Check the cold launch, Reduce Motion, background and foreground behavior, iPhone and iPad safe areas, Armenian text scaling and diagram zoom, back gestures and deep links, SQLite persistence across an update, offline operation, and notification permission and delivery on an iPhone. The Windows audit could verify the configuration and shared code. An iOS build, simulator run, and iPhone run remain pending.

@@ -49,6 +49,15 @@ android {
             manifestPlaceholders["goodStartLabel"] = "Good Start QA"
             manifestPlaceholders["goodStartScheme"] = "goodstart-qa"
         }
+        create("review") {
+            dimension = "distribution"
+        }
+        create("reviewqa") {
+            dimension = "distribution"
+            applicationIdSuffix = ".reviewqa"
+            manifestPlaceholders["goodStartLabel"] = "Good Start Review QA"
+            manifestPlaceholders["goodStartScheme"] = "goodstart-review-qa"
+        }
     }
 
     signingConfigs {
@@ -62,6 +71,16 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName(if (signingFile.isFile) "store" else "debug")
+        }
+    }
+}
+
+androidComponents {
+    beforeVariants { variant ->
+        if (variant.buildType != "debug" &&
+            variant.productFlavors.any { (_, flavor) -> flavor == "review" || flavor == "reviewqa" }
+        ) {
+            variant.enable = false
         }
     }
 }

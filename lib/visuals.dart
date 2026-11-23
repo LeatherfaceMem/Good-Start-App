@@ -271,12 +271,14 @@ class GoodStartTestCard extends StatelessWidget {
     required this.onTap,
     this.progress,
     this.loadingLabel,
+    this.actionLabel,
   });
   final String title, status;
   final IconData icon;
   final VoidCallback? onTap;
   final double? progress;
   final String? loadingLabel;
+  final String? actionLabel;
   @override
   Widget build(BuildContext context) => Card(
     child: ListTile(
@@ -296,16 +298,117 @@ class GoodStartTestCard extends StatelessWidget {
         ],
       ),
       trailing: loadingLabel == null
-          ? const Icon(Icons.chevron_right_rounded)
+          ? actionLabel == null
+                ? const Icon(Icons.chevron_right_rounded)
+                : Text(
+                    actionLabel!,
+                    style: Theme.of(context).textTheme.labelLarge,
+                  )
           : GoodStartLoading(label: loadingLabel!, compact: true),
     ),
   );
 }
 
+class GoodStartPracticeCard extends StatelessWidget {
+  const GoodStartPracticeCard({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.detail,
+    required this.progress,
+    required this.completed,
+    required this.started,
+    required this.onTap,
+    this.loadingLabel,
+  });
+
+  final String title, subtitle, detail;
+  final double progress;
+  final bool completed, started;
+  final VoidCallback? onTap;
+  final String? loadingLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final accent = started ? colors.primary : colors.onSurfaceVariant;
+    return GoodStartPress(
+      enabled: onTap != null,
+      child: Card(
+        child: ListTile(
+          onTap: onTap,
+          isThreeLine: true,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+          ),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: 8,
+          ),
+          leading: ExcludeSemantics(
+            child: SizedBox.square(
+              dimension: 50,
+              child: Stack(
+                fit: StackFit.expand,
+                alignment: Alignment.center,
+                children: [
+                  CircularProgressIndicator(
+                    value: progress,
+                    strokeWidth: 4,
+                    strokeCap: StrokeCap.round,
+                    color: accent,
+                    backgroundColor: colors.surfaceContainerHighest,
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(7),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        '${(progress * 100).round()}%',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: accent,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          title: Text(title, style: theme.textTheme.titleMedium),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(subtitle),
+              Text(
+                detail,
+                style: theme.textTheme.bodySmall?.copyWith(color: accent),
+              ),
+            ],
+          ),
+          trailing: loadingLabel == null
+              ? Icon(
+                  completed ? Icons.check_rounded : Icons.chevron_right_rounded,
+                  color: accent,
+                )
+              : GoodStartLoading(label: loadingLabel!, compact: true),
+        ),
+      ),
+    );
+  }
+}
+
 class GoodStartQuestionCard extends StatelessWidget {
-  const GoodStartQuestionCard({super.key, required this.prompt, this.diagram});
+  const GoodStartQuestionCard({
+    super.key,
+    required this.prompt,
+    this.diagram,
+    this.answers = const [],
+  });
   final String prompt;
   final Widget? diagram;
+  final List<Widget> answers;
 
   @override
   Widget build(BuildContext context) => Card(
@@ -316,13 +419,12 @@ class GoodStartQuestionCard extends StatelessWidget {
         children: [
           Text(
             prompt,
+            textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.titleLarge
                 ?.copyWith(height: 1.36),
           ),
-          if (diagram case final image?) ...[
-            const SizedBox(height: 12),
-            ClipRRect(borderRadius: BorderRadius.circular(12), child: image),
-          ],
+          if (diagram case final image?) ...[const SizedBox(height: 12), image],
+          for (final answer in answers) ...[const SizedBox(height: 10), answer],
         ],
       ),
     ),

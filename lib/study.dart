@@ -6,6 +6,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:sqflite/sqflite.dart';
 
+import 'answer_sounds.dart';
+import 'study_schema.dart';
+
 typedef Json = Map<String, dynamic>;
 
 class Question {
@@ -13,20 +16,30 @@ class Question {
   final Json data;
   String get id => data['id'];
   String get language => data['language'];
-  String get topic => data['topic'];
+  String get topic => data['topic'] as String? ?? 'Խումբ $officialGroup';
   String get group => data['group'];
-  String get section => data['section'];
+  String get section => data['section'] as String? ?? '';
   String get prompt => data['prompt'];
   List<String> get options => List<String>.from(data['options']);
   int get key => data['key'];
   String? get image => data['image'];
   String? get explanation => data['explanation'];
   String? get source => data['source'];
+  int? get officialGroup => officialGroupOf(source)?.group;
+  int? get officialNumber =>
+      officialGroup == null ? null : data['number'] as int?;
   String? get verificationReference => data['verificationReference'];
   bool get instructional => data['origin'] == 'instructional';
+  bool get internalReview => data['origin'] == 'official-review';
   bool get fixture => id.startsWith('fixture-');
   List<String> get sets => List<String>.from(data['sets'] ?? []);
   String get identity => '$language:$id';
+  bool get verifiedAnswer =>
+      (data['verified'] == true || internalReview && officialGroup != null) &&
+      (verificationReference?.isNotEmpty ?? false) &&
+      data['key'] is int &&
+      key >= 0 &&
+      key < options.length;
 
   bool matchesGroup(String selected) =>
       group == selected ||
@@ -59,6 +72,110 @@ class ExamRules {
   }
 }
 
+class PracticeTest {
+  PracticeTest(this.version, this.number, List<Question> questions)
+    : questions = List.unmodifiable(questions);
+
+  final String version;
+  final int number;
+  final List<Question> questions;
+  String get id => '$version:ABC:$number';
+
+  static List<PracticeTest> split(String version, Iterable<Question> bank) {
+    final ordered =
+        bank.where((question) {
+          final source = officialGroupOf(question.source);
+          return question.language == 'hy' &&
+              question.group == 'ABC' &&
+              source?.category == 'ABC' &&
+              source?.language == 'hy' &&
+              question.officialNumber != null &&
+              question.data['section'] != 'psychological';
+        }).toList()..sort((a, b) {
+          final group = a.officialGroup!.compareTo(b.officialGroup!);
+          return group == 0
+              ? a.officialNumber!.compareTo(b.officialNumber!)
+              : group;
+        });
+    return [
+      for (var start = 0; start < ordered.length; start += 20)
+        PracticeTest(
+          version,
+          start ~/ 20 + 1,
+          ordered.sublist(start, min(start + 20, ordered.length)),
+        ),
+    ];
+  }
+}
+
+class MockExamPool {
+  MockExamPool(Iterable<Question> questions) {
+    final verified = {
+      for (final question in questions)
+        if (question.language == 'hy' &&
+            question.group == 'ABC' &&
+            !question.instructional &&
+            question.verifiedAnswer)
+          question.identity: question,
+    };
+    psychological = List.unmodifiable(
+      verified.values.where((q) => q.section == 'psychological'),
+    );
+    firstAid = List.unmodifiable(verified.values.where(_isFirstAid));
+    final excluded = firstAid.map((q) => q.identity).toSet();
+    _theory = verified.values.where((q) {
+      final source = officialGroupOf(q.source);
+      return source?.category == 'ABC' &&
+          source?.language == 'hy' &&
+          q.section != 'psychological' &&
+          !excluded.contains(q.identity) &&
+          (q.section == 'law' ||
+              q.section == 'traffic' ||
+              q.section == 'vehicle' ||
+              q.internalReview && q.officialGroup != 10);
+    }).toList();
+  }
+
+  static const screeningCount = 3;
+  static const theoryCount = 19;
+  static const questionCount = screeningCount + theoryCount + 1;
+  static const passingKnowledgeCount = 18;
+  late final List<Question> psychological, firstAid;
+  late final List<Question> _theory;
+  bool get hasEnoughTheory => _theory.length >= theoryCount;
+  bool get ready =>
+      psychological.length >= screeningCount &&
+      firstAid.isNotEmpty &&
+      hasEnoughTheory;
+
+  List<Question>? draw(Random random) {
+    if (!ready) return null;
+    final screening = [...psychological]..shuffle(random);
+    final theory = [..._theory]..shuffle(random);
+    return [
+      ...screening.take(screeningCount),
+      ...theory.take(theoryCount),
+      firstAid[random.nextInt(firstAid.length)],
+    ];
+  }
+
+  static bool _isFirstAid(Question question) {
+    if (question.section == 'firstAid') return true;
+    // The audited Group 10 revision includes two injury-mechanism questions.
+    final number = question.officialNumber;
+    return question.officialGroup == 10 &&
+        question.data['sourceDocumentSha256'] ==
+            'f78ba265c35920e99f6f8c830ac41c82ffb696437e7f2a3f260a956b86d56c0d' &&
+        number != null &&
+        number >= 1 &&
+        number <= 51 &&
+        number != 33 &&
+        number != 34;
+  }
+}
+
+enum ScreeningStatus { pending, passed, failed }
+
 class Session {
   Session({
     required this.id,
@@ -72,40 +189,91 @@ class Session {
     this.index = 0,
     Map<int, int>? answers,
     this.finished,
-  }) : answers = answers ?? {};
+    this.testId,
+    this.testNumber,
+    this.sourcePracticeTestId,
+    this.examFormat,
+    this.examCategory,
+    this.screeningStatus = ScreeningStatus.pending,
+    DateTime? updated,
+  }) : answers = answers ?? {},
+       updated = updated ?? started;
 
-  factory Session.from(Json data) => Session(
-    id: data['id'],
-    label: data['label'],
-    questions: (data['questions'] as List)
-        .cast<Json>()
-        .map(Question.new)
-        .toList(),
-    started: DateTime.parse(data['started']),
-    version: data['version'],
-    deadline: DateTime.tryParse(data['deadline'] ?? ''),
-    pass: data['pass'],
-    screening: data['screening'] ?? 0,
-    index: data['index'],
-    answers: (data['answers'] as Json).map(
-      (k, v) => MapEntry(int.parse(k), v as int),
-    ),
-    finished: DateTime.tryParse(data['finished'] ?? ''),
-  );
+  factory Session.from(Json data, {Map<String, Question>? questionIndex}) =>
+      Session(
+        id: data['id'],
+        label: data['label'],
+        questions: switch (data['questionIds']) {
+          final List ids => [
+            for (final id in ids)
+              questionIndex?[id] ??
+                  (throw FormatException(
+                    'Question $id missing from bank ${data['version']}',
+                  )),
+          ],
+          _ =>
+            (data['questions'] as List).cast<Json>().map(Question.new).toList(),
+        },
+        started: DateTime.parse(data['started']),
+        version: data['version'],
+        deadline: DateTime.tryParse(data['deadline'] ?? ''),
+        pass: data['pass'],
+        screening: data['screening'] ?? 0,
+        index: data['index'],
+        answers: (data['answers'] as Json).map(
+          (k, v) => MapEntry(int.parse(k), v as int),
+        ),
+        finished: DateTime.tryParse(data['finished'] ?? ''),
+        updated: DateTime.tryParse(data['updated'] ?? ''),
+        testId: data['testId'],
+        testNumber: data['testNumber'],
+        sourcePracticeTestId: data['sourcePracticeTestId'],
+        examFormat: data['examFormat'],
+        examCategory: data['examCategory'],
+        screeningStatus: ScreeningStatus.values.byName(
+          data['screeningStatus'] as String? ?? 'pending',
+        ),
+      );
 
   final String id, label, version;
+  final String? testId;
+  final int? testNumber;
+  final String? sourcePracticeTestId, examFormat, examCategory;
   final List<Question> questions;
   final DateTime started;
   final DateTime? deadline;
   final int pass, screening;
   final Map<int, int> answers;
   int index;
+  DateTime updated;
   DateTime? finished;
+  ScreeningStatus screeningStatus;
   bool get exam => deadline != null;
-  bool get screeningPassed => List.generate(
-    screening,
-    (i) => i,
-  ).every((i) => answers[i] == questions[i].key);
+  bool get customExam => examFormat != null || sourcePracticeTestId != null;
+  Iterable<int> get _screeningIndices => Iterable.generate(screening);
+  int get screeningCorrect =>
+      _screeningIndices.where((i) => answers[i] == questions[i].key).length;
+  bool get screeningReady => _screeningIndices.every(answers.containsKey);
+  bool get screeningPassed => customExam
+      ? screeningStatus == ScreeningStatus.passed
+      : screeningCorrect == screening;
+  bool get screeningLocked =>
+      customExam && screeningStatus != ScreeningStatus.pending;
+  bool get screeningBoundary =>
+      customExam && !screeningLocked && index == screening - 1;
+  bool get firstAidCorrect =>
+      customExam && answers[questions.length - 1] == questions.last.key;
+  int get theoryCorrect => correct - (firstAidCorrect ? 1 : 0);
+  int get totalCorrect => correct + screeningCorrect;
+
+  void submitScreening() {
+    if (!screeningBoundary || !screeningReady) return;
+    screeningStatus = screeningCorrect == screening
+        ? ScreeningStatus.passed
+        : ScreeningStatus.failed;
+    if (screeningPassed) index = screening;
+  }
+
   int get correct => answers.entries
       .where((a) => a.key >= screening && a.value == questions[a.key].key)
       .length;
@@ -117,16 +285,36 @@ class Session {
     'id': id,
     'label': label,
     'version': version,
-    'questions': questions.map((q) => q.data).toList(),
+    if (testId == null)
+      'questions': questions.map((q) => q.data).toList()
+    else ...{
+      'testId': testId,
+      'testNumber': testNumber,
+      'questionIds': questions.map((q) => q.identity).toList(),
+    },
     'started': started.toIso8601String(),
+    'updated': updated.toIso8601String(),
     'deadline': deadline?.toIso8601String(),
     'finished': finished?.toIso8601String(),
     'pass': pass,
     'screening': screening,
+    if (customExam) ...{
+      if (sourcePracticeTestId != null)
+        'sourcePracticeTestId': sourcePracticeTestId,
+      if (examFormat != null) 'examFormat': examFormat,
+      'examCategory': examCategory,
+      'orderedExamQuestionIds': questions.map((q) => q.identity).toList(),
+      'screeningStatus': screeningStatus.name,
+      'examStatus': finished == null ? 'active' : 'finished',
+      if (finished != null) 'passed': passed,
+    },
     'index': index,
     'answers': answers.map((i, answer) => MapEntry('$i', answer)),
   };
 }
+
+const _draftPrefix = 'practice-draft:';
+const _resultPrefix = 'practice-result:';
 
 abstract interface class StudyStore {
   Future<void> write(String key, Object? value);
@@ -152,11 +340,27 @@ class SqliteStore implements StudyStore {
         : jsonDecode(
             await rootBundle.loadString('assets/questions/primer.json'),
           ) as Json;
+    final review =
+        !testFixtures &&
+            kDebugMode &&
+            (appFlavor == 'review' || appFlavor == 'reviewqa')
+        ? jsonDecode(
+            await rootBundle.loadString('assets/official_review/bank.json'),
+          ) as Json
+        : null;
     final rules = ExamRules(
       jsonDecode(
         await rootBundle.loadString('assets/questions/exam_rules.json'),
       ),
     );
+    const psychologicalAsset = 'assets/psychological_review/bank.json';
+    final psychological =
+        review != null &&
+            (await AssetManifest.loadFromAssetBundle(rootBundle))
+                .listAssets()
+                .contains(psychologicalAsset)
+        ? jsonDecode(await rootBundle.loadString(psychologicalAsset)) as Json
+        : null;
     final school =
         jsonDecode(await rootBundle.loadString('assets/school.json')) as Json;
     final root = await getDatabasesPath();
@@ -172,13 +376,17 @@ class SqliteStore implements StudyStore {
         );
       },
     );
-    await db.insert('bank', {
-      'version': bank['version'],
-      'content': jsonEncode(bank),
-    }, conflictAlgorithm: ConflictAlgorithm.ignore);
-    final versions = {
+    await db.transaction((transaction) async {
+      for (final edition in [bank, ?review, ?psychological]) {
+        await transaction.insert('bank', {
+          'version': edition['version'],
+          'content': jsonEncode(edition),
+        }, conflictAlgorithm: ConflictAlgorithm.ignore);
+      }
+    });
+    final versions = <String, Json>{
       for (final row in await db.query('bank'))
-        row['version']: jsonDecode(row['content'] as String) as Json,
+        row['version'] as String: jsonDecode(row['content'] as String) as Json,
     };
     final installed = versions[bank['version']]!;
     final state = {
@@ -190,13 +398,27 @@ class SqliteStore implements StudyStore {
         .where((row) => row['verified'] == true)
         .map(Question.new)
         .toList();
+    final reviewQuestions = review == null
+        ? <Question>[]
+        : (versions[review['version']]!['questions'] as List)
+              .cast<Json>()
+              .map(Question.new)
+              .toList();
     final demo = !kReleaseMode && (testFixtures || questions.isEmpty);
     final archived = [
-      for (final version in versions.values)
-        if (version != installed)
-          ...(version['questions'] as List)
+      for (final edition in versions.values)
+        if (edition != installed &&
+            (edition['distribution'] != 'internal-review' ||
+                review != null &&
+                    edition['version'] != review['version'] &&
+                    edition['version'] != psychological?['version']))
+          ...(edition['questions'] as List)
               .cast<Json>()
-              .where((row) => row['verified'] == true)
+              .where(
+                (row) =>
+                    row['verified'] == true ||
+                    edition['distribution'] == 'internal-review',
+              )
               .map(Question.new),
       if (!kReleaseMode && !demo) ...demoQuestions(),
     ];
@@ -208,6 +430,21 @@ class SqliteStore implements StudyStore {
       state,
       demo: demo,
       archived: archived,
+      reviewQuestions: reviewQuestions,
+      psychologicalQuestions: psychological == null
+          ? const []
+          : (versions[psychological['version']]!['questions'] as List)
+                .cast<Json>()
+                .map(Question.new)
+                .toList(),
+      reviewVersion: review?['version'] as String?,
+      questionVersions: {
+        for (final entry in versions.entries)
+          entry.key: {
+            for (final row in (entry.value['questions'] as List).cast<Json>())
+              Question(row).identity: Question(row),
+          },
+      },
       source: installed['source'],
       school: school,
     );
@@ -220,8 +457,25 @@ class SqliteStore implements StudyStore {
   }, conflictAlgorithm: ConflictAlgorithm.replace);
 
   @override
-  Future<void> reset() =>
-      db.delete('state', where: "key IN ('active', 'history', 'bookmarks')");
+  Future<void> reset() => db.delete(
+    'state',
+    where:
+        "key IN ('active', 'history', 'bookmarks') "
+        "OR key LIKE ? OR key LIKE ?",
+    whereArgs: ['$_draftPrefix%', '$_resultPrefix%'],
+  );
+
+  Future<void> finishPractice(Session session) => db.transaction((tx) async {
+    await tx.insert('state', {
+      'key': '$_resultPrefix${session.id}',
+      'value': jsonEncode(session.toJson()),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+    await tx.delete(
+      'state',
+      where: 'key = ?',
+      whereArgs: ['$_draftPrefix${session.testId}'],
+    );
+  });
 }
 
 class Study extends ChangeNotifier {
@@ -233,15 +487,49 @@ class Study extends ChangeNotifier {
     Json state, {
     this.demo = false,
     this.archived = const [],
+    this.reviewQuestions = const [],
+    this.psychologicalQuestions = const [],
+    String? reviewVersion,
+    Map<String, Map<String, Question>> questionVersions = const {},
+    AnswerSounds? answerSounds,
     this.school = const {},
     this.source = 'https://roadpolice.am/hy/viv-exam',
-  }) : settings = {...?state['settings'] as Json?},
+  }) : _examBankVersion = reviewVersion ?? version,
+       answerSounds = answerSounds ?? AnswerSounds(),
+       settings = {...?state['settings'] as Json?},
        bookmarks = {...?(state['bookmarks'] as List?)?.cast<String>()},
        history = (state['history'] as List? ?? [])
            .cast<Json>()
            .map(Session.from)
            .toList(),
        active = state['active'] == null ? null : Session.from(state['active']) {
+    practiceTests = PracticeTest.split(
+      reviewVersion ?? version,
+      reviewQuestions.isEmpty ? questions : reviewQuestions,
+    );
+    mockExam = MockExamPool([
+      ...questions,
+      ...reviewQuestions,
+      ...psychologicalQuestions,
+    ]);
+    for (final entry in state.entries) {
+      if (entry.value == null ||
+          (!entry.key.startsWith(_draftPrefix) &&
+              !entry.key.startsWith(_resultPrefix))) {
+        continue;
+      }
+      final data = entry.value as Json;
+      final attempt = Session.from(
+        data,
+        questionIndex: questionVersions[data['version']],
+      );
+      if (entry.key.startsWith(_draftPrefix)) {
+        _practiceDrafts[attempt.testId!] = attempt;
+      } else {
+        history.add(attempt);
+      }
+    }
+    history.sort((a, b) => a.finished!.compareTo(b.finished!));
     scheduleExpiry();
   }
 
@@ -251,9 +539,18 @@ class Study extends ChangeNotifier {
   final String version;
   final bool demo;
   final List<Question> archived;
+  final List<Question> reviewQuestions;
+  final List<Question> psychologicalQuestions;
+  final String _examBankVersion;
+  late final List<PracticeTest> practiceTests;
+  late final MockExamPool mockExam;
+  final _practiceDrafts = <String, Session>{};
+  Session? practiceDraft(String id) => _practiceDrafts[id];
+  Iterable<Session> get practiceDrafts => _practiceDrafts.values;
   final Json school;
   final String source;
   final Json settings;
+  final AnswerSounds answerSounds;
   final Set<String> bookmarks;
   final List<Session> history;
   Session? active;
@@ -262,7 +559,14 @@ class Study extends ChangeNotifier {
   String get language => settings['language'] ?? 'hy';
   bool get onboarded => settings['onboarded'] ?? false;
   bool get haptics => settings['haptics'] ?? true;
-  String get group => settings['group'] ?? 'ABC';
+  bool get soundEffects => settings['soundEffects'] ?? true;
+  String get group => 'ABC';
+  static const licenseCategories = ['A', 'AM', 'A1', 'B', 'B1', 'C', 'C1'];
+  String get licenseCategory {
+    final selected = settings['licenseCategory'];
+    return licenseCategories.contains(selected) ? selected as String : 'B';
+  }
+
   List<Question> get catalog {
     final available = questions.where(
       (q) => q.matchesGroup(group) && q.section != 'psychological',
@@ -280,9 +584,14 @@ class Study extends ChangeNotifier {
       for (final session in history)
         for (final q in session.questions) q.identity: q,
       for (final q in catalog) q.identity: q,
+      for (final q in reviewQuestions) q.identity: q,
+      for (final q in psychologicalQuestions) q.identity: q,
     };
     return byId.values.where(
       (q) =>
+          (q.internalReview ||
+                  q.data['origin'] == 'third-party-psychological') &&
+              reviewQuestions.isNotEmpty ||
           q.matchesGroup(group) && (q.language == language || q.instructional),
     );
   }
@@ -313,6 +622,7 @@ class Study extends ChangeNotifier {
   @override
   void dispose() {
     expiry?.cancel();
+    unawaited(answerSounds.dispose());
     super.dispose();
   }
 
@@ -360,6 +670,9 @@ class Study extends ChangeNotifier {
 
   Future<void> setting(String key, Object value) async {
     settings[key] = value;
+    if (key == 'soundEffects' && value == false) {
+      unawaited(answerSounds.stop());
+    }
     await store.write('settings', settings);
     notifyListeners();
   }
@@ -381,7 +694,8 @@ class Study extends ChangeNotifier {
       label: label,
       questions: questions,
       started: now,
-      version: version,
+      version:
+          questions.firstOrNull?.data['contentVersion'] as String? ?? version,
       pass: exam ? (demo ? 3 : rules.pass) : 0,
       screening: exam && !demo ? rules.screening : 0,
       deadline: exam
@@ -394,13 +708,112 @@ class Study extends ChangeNotifier {
     return session;
   }
 
+  Future<Session>? beginMockExam(String label, {Random? random}) {
+    final draw = mockExam.draw(random ?? Random());
+    if (draw == null) return null;
+    final now = DateTime.now().toUtc();
+    final session = Session(
+      id: '${now.microsecondsSinceEpoch}',
+      label: label,
+      questions: draw,
+      started: now,
+      version: _examBankVersion,
+      deadline: now.add(Duration(seconds: rules.seconds)),
+      pass: MockExamPool.passingKnowledgeCount,
+      screening: MockExamPool.screeningCount,
+      examFormat: 'good-start-23-v1',
+      examCategory: licenseCategory,
+    );
+    return _activateMockExam(session);
+  }
+
+  Future<Session> _activateMockExam(Session session) async {
+    await finalization;
+    final previous = active;
+    expiry?.cancel();
+    active = session;
+    try {
+      await store.write('active', session.toJson());
+    } catch (_) {
+      active = previous;
+      scheduleExpiry();
+      rethrow;
+    }
+    scheduleExpiry();
+    notifyListeners();
+    return session;
+  }
+
+  Future<Session> beginPractice(
+    PracticeTest test,
+    String label, {
+    Session? replace,
+  }) async {
+    final previous = practiceDraft(test.id);
+    if (!identical(previous, replace) || previous?.finished != null) {
+      throw StateError('The unfinished attempt changed');
+    }
+    final now = DateTime.now().toUtc();
+    final session = Session(
+      id: '${now.microsecondsSinceEpoch}',
+      label: label,
+      questions: test.questions,
+      started: now,
+      version: test.version,
+      testId: test.id,
+      testNumber: test.number,
+    );
+    _practiceDrafts[test.id] = session;
+    try {
+      await store.write('$_draftPrefix${test.id}', session.toJson());
+    } catch (_) {
+      if (previous == null) {
+        _practiceDrafts.remove(test.id);
+      } else {
+        _practiceDrafts[test.id] = previous;
+      }
+      rethrow;
+    }
+    notifyListeners();
+    return session;
+  }
+
   Future<void> save(Session session) async {
-    if (!identical(active, session) || session.finished != null) return;
-    await store.write('active', session.toJson());
+    final testId = session.testId;
+    final current = testId == null ? active : practiceDraft(testId);
+    if (!identical(current, session) || session.finished != null) return;
+    session.updated = DateTime.now().toUtc();
+    await store.write(
+      testId == null ? 'active' : '$_draftPrefix$testId',
+      session.toJson(),
+    );
     notifyListeners();
   }
 
   Future<void> complete(Session session) async {
+    if (session.testId case final id?) {
+      if (!identical(practiceDraft(id), session) || session.finished != null) {
+        return;
+      }
+      session.finished = DateTime.now().toUtc();
+      session.updated = session.finished!;
+      final storage = store;
+      try {
+        if (storage is SqliteStore) {
+          await storage.finishPractice(session);
+        } else {
+          await storage.write('$_resultPrefix${session.id}', session.toJson());
+          await storage.write('$_draftPrefix$id', null);
+        }
+      } catch (_) {
+        session.finished = null;
+        rethrow;
+      }
+      _practiceDrafts.remove(id);
+      history.add(session);
+      notifyListeners();
+      return;
+    }
     if (session.finished != null) {
       await finalization;
       return;
@@ -425,12 +838,20 @@ class Study extends ChangeNotifier {
       await storage.db.transaction((tx) async {
         await tx.insert('state', {
           'key': 'history',
-          'value': jsonEncode(history.map((s) => s.toJson()).toList()),
+          'value': jsonEncode(
+            history
+                .where((s) => s.testId == null)
+                .map((s) => s.toJson())
+                .toList(),
+          ),
         }, conflictAlgorithm: ConflictAlgorithm.replace);
         await tx.delete('state', where: 'key = ?', whereArgs: ['active']);
       });
     } else {
-      await storage.write('history', history.map((s) => s.toJson()).toList());
+      await storage.write(
+        'history',
+        history.where((s) => s.testId == null).map((s) => s.toJson()).toList(),
+      );
       await storage.write('active', null);
     }
     notifyListeners();
@@ -441,6 +862,7 @@ class Study extends ChangeNotifier {
     await finalization;
     await store.reset();
     active = null;
+    _practiceDrafts.clear();
     history.clear();
     bookmarks.clear();
     notifyListeners();
