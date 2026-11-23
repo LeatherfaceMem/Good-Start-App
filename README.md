@@ -133,6 +133,52 @@ The app accepts `goodstart://app/tests`, `goodstart://app/topics`, `goodstart://
 
 ## iOS validation
 
+### Private iOS Simulator review
+
+Codemagic's `good-start-ios-simulator` workflow builds the debug-only `review`
+scheme on Apple silicon with Flutter 3.47.7 and Xcode 26.5. Flutter resolves
+the current iOS plugins through the Runner's existing Swift Package Manager
+integration. The build needs no Apple distribution signing.
+
+The public checkout bundles the 12-question starter catalog. The private
+review also bundles the validated Armenian A/B/C bank and its diagrams, plus
+the 77 psychological practice exercises and original images. The 49 first-aid
+questions come from the A/B/C bank. On first launch Flutter imports the
+bundled JSON editions into SQLite. Progress stays in the separate SQLite
+`state` table. The PDF source files and staging SQLite database stay local.
+
+From a workspace with both validated review banks already staged, create the
+archive using Python 3.11 or later:
+
+```powershell
+python tool/review_assets.py pack build/good-start-review-assets.zip
+```
+
+Use storage and simulator access approved for these materials. The project owner
+reports authorization to use the selected third-party psychological materials in
+the app. Public repository redistribution rights for those materials and for the
+official question compilation and diagrams remain unconfirmed. Keep the archive,
+signed download URL, Codemagic artifacts and Appetize session access private.
+
+Upload the archive to approved private storage. In Codemagic, add the following
+secure variables to the `good_start_review_assets` group and give this application
+access to the group.
+
+| Variable | Value |
+| --- | --- |
+| `GOOD_START_REVIEW_ASSETS_URL` | Private HTTPS download URL, such as a signed object URL valid throughout the build |
+| `GOOD_START_REVIEW_ASSETS_SHA256` | SHA-256 printed by the packing command |
+
+Start `good-start-ios-simulator` on `main`. The workflow checks the archive hash
+and question and image inventory, runs a fresh offline SQLite test on an iPhone
+17 simulator, then builds the normal app with
+`flutter build ios --simulator --debug --flavor review --no-pub`.
+Download `build/ios/iphonesimulator/GoodStart-iOS-Simulator.zip` from Codemagic
+and use it for an authorized private Appetize test. The ZIP contains the ARM64
+simulator `Runner.app` at its root.
+
+### iPhone validation
+
 The existing iOS Runner uses the same Dart code, brand assets, Armenian font, SQLite repository and exam rules as Android. The launch and Flutter host storyboards both use black. The Runner has an iOS 15.0 deployment target, the `am.goodstart.goodStart` bundle ID, the Good Start app icon and the `goodstart` URL scheme. The resolved SQLite, notification, time-zone and external URL plugins declare iOS support. Native notification delegation and Apple signing live in the iOS Runner.
 
 From this same checkout on macOS with Xcode configured:

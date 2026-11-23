@@ -48,6 +48,7 @@ app.*.map.json
 .widget_preview/
 
 .backups/
+# Private review banks and images are staged locally or supplied by Codemagic.
 /assets/official_review/*
 !/assets/official_review/.gitkeep
 /assets/psychological_review/*

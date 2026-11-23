@@ -1,27 +1,67 @@
 
 workflows:
   good-start-ios-simulator:
-    name: Good Start - iOS Simulator
+    name: Good Start - Private iOS Simulator Review
+    instance_type: mac_mini_m2
     max_build_duration: 60
 
     environment:
-      flutter: stable
-      xcode: latest
+      flutter: 3.47.7
+      xcode: "26.5"
+      groups:
+        - good_start_review_assets
 
     scripts:
+      - name: Install verified private review assets
+        script: |
+          set -euo pipefail
+          : "${GOOD_START_REVIEW_ASSETS_URL:?Configure the private HTTPS archive URL in good_start_review_assets}"
+          : "${GOOD_START_REVIEW_ASSETS_SHA256:?Configure the archive SHA-256 in good_start_review_assets}"
+          archive="$(mktemp -t good-start-review)"
+          trap 'rm -f "$archive"' EXIT
+          if ! curl --silent --fail --location --proto '=https' --proto-redir '=https' \
+              --retry 3 --connect-timeout 20 --max-time 300 --output "$archive" \
+              --url "$GOOD_START_REVIEW_ASSETS_URL"; then
+            echo "Could not download the private review asset archive." >&2
+            exit 1
+          fi
+          python3 tool/review_assets.py install "$archive" "$GOOD_START_REVIEW_ASSETS_SHA256"
+
       - name: Install Flutter dependencies
         script: |
-          flutter pub get
+          flutter pub get --enforce-lockfile
+
+      - name: Validate Flutter and test offline SQLite on iOS Simulator
+        script: |
+          set -euo pipefail
+          flutter analyze --no-pub
+          flutter test --no-pub
+          simulator="$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          print(next(device["udid"] for device in devices["com.apple.CoreSimulator.SimRuntime.iOS-26-5"]
+                     if device["name"] == "iPhone 17"))
+          ')"
+          xcrun simctl bootstatus "$simulator" -b
+          flutter test --no-pub --flavor review -d "$simulator" integration_test/review_assets_test.dart
 
       - name: Build iOS Simulator
         script: |
-          flutter build ios --simulator --debug
+          flutter build ios --simulator --debug --flavor review --no-pub
 
-      - name: Package simulator app
+      - name: Verify and package simulator app
         script: |
-          cd build/ios/iphonesimulator
-          zip -qry GoodStart-iOS-Simulator.zip Runner.app
+          set -euo pipefail
+          output=build/ios/iphonesimulator
+          app="$output/Runner.app"
+          test -f "$app/Info.plist"
+          xcrun lipo -verify_arch arm64 "$app/Runner"
+          xcrun vtool -arch arm64 -show-build "$app/Runner" | grep -q IOSSIMULATOR
+          bundled_assets="$app/Frameworks/App.framework/flutter_assets/assets"
+          python3 tool/review_assets.py --assets "$bundled_assets" verify
+          diff -qr -x .gitkeep assets/official_review "$bundled_assets/official_review"
+          diff -qr -x .gitkeep assets/psychological_review "$bundled_assets/psychological_review"
+          ditto -c -k --keepParent "$app" "$output/GoodStart-iOS-Simulator.zip"
 
     artifacts:
-      - build/ios/iphonesimulator/Runner.app
       - build/ios/iphonesimulator/GoodStart-iOS-Simulator.zip
