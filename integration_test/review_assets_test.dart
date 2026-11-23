@@ -12,7 +12,7 @@ import 'galaxy_test.dart' show OfflineHttp;
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('a fresh offline review install seeds and reopens SQLite', (
+  testWidgets('the offline catalog seeds SQLite and preserves saved progress', (
     tester,
   ) async {
     HttpOverrides.global = OfflineHttp();
@@ -82,17 +82,41 @@ void main() {
       exam.deadline!.difference(exam.started),
       const Duration(minutes: 30),
     );
+    final legacyQuestion = exam.questions.first;
+    final image = legacyQuestion.image!;
+    await study.bookmark(legacyQuestion);
+    await study.setting('onboarded', true);
+    final snapshot = exam.toJson();
+    (snapshot['questions'] as List).first = {
+      ...legacyQuestion.data,
+      'image': 'assets/psychological_review/${image.split('/').last}',
+    };
+    await study.store.write('active', snapshot);
+    await study.store.write('history', [
+      {
+        ...snapshot,
+        'id': 'legacy-attempt',
+        'finished': exam.started.toIso8601String(),
+      },
+    ]);
+    final savedProgress = await db.query('state', orderBy: 'key');
     await db.close();
 
     final reopened = await SqliteStore.load(databaseName: name);
+    final reopenedDb = (reopened.store as SqliteStore).db;
     addTearDown(() async {
       reopened.dispose();
-      await (reopened.store as SqliteStore).db.close();
+      await reopenedDb.close();
     });
     expect(
       reopened.active!.questions.map((question) => question.identity),
       exam.questions.map((question) => question.identity),
     );
     expect(reopened.active!.deadline, exam.deadline);
+    expect(reopened.active!.questions.first.image, image);
+    expect(reopened.history.single.questions.first.image, image);
+    expect(reopened.bookmarks, contains(legacyQuestion.identity));
+    expect(reopened.onboarded, isTrue);
+    expect(await reopenedDb.query('state', orderBy: 'key'), savedProgress);
   });
 }

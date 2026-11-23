@@ -48,8 +48,13 @@ app.*.map.json
 .widget_preview/
 
 .backups/
-# Private review banks and images are staged locally or supplied by Codemagic.
+# Source review exports stay local. Only the question-only catalog under
+# assets/catalog/v1 is distributed.
 /assets/official_review/*
 !/assets/official_review/.gitkeep
 /assets/psychological_review/*
 !/assets/psychological_review/.gitkeep
+*.db
+*.sqlite
+*.sqlite-*
+!/assets/catalog/v1/questions.sqlite

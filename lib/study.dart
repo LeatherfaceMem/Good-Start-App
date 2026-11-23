@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -22,7 +23,17 @@ class Question {
   String get prompt => data['prompt'];
   List<String> get options => List<String>.from(data['options']);
   int get key => data['key'];
-  String? get image => data['image'];
+  String? get image {
+    final path = data['image'] as String?;
+    if (path != null &&
+        (path.startsWith('assets/official_review/') ||
+            path.startsWith('assets/psychological_review/'))) {
+      // Legacy sessions contain the original image paths in their snapshots.
+      return '$_catalogPath/images/${path.split('/').last}';
+    }
+    return path;
+  }
+
   String? get explanation => data['explanation'];
   String? get source => data['source'];
   int? get officialGroup => officialGroupOf(source)?.group;
@@ -315,6 +326,41 @@ class Session {
 
 const _draftPrefix = 'practice-draft:';
 const _resultPrefix = 'practice-result:';
+const _catalogPath = 'assets/catalog/v1';
+
+Future<Map<String, Json>> _loadBundledEditions() async {
+  final bytes = await rootBundle.load('$_catalogPath/questions.sqlite');
+  final directory = await Directory.systemTemp.createTemp(
+    'good-start-catalog-',
+  );
+  try {
+    final file = await File('${directory.path}/questions.sqlite').writeAsBytes(
+      bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes),
+    );
+    final catalog = await openDatabase(file.path, readOnly: true);
+    try {
+      final editions = <String, Json>{
+        for (final row in await catalog.query('edition'))
+          row['kind'] as String: {
+            'version': row['version'],
+            'source': row['source'],
+            'questions': <Json>[],
+          },
+      };
+      for (final row in await catalog.query('question', orderBy: 'position')) {
+        final edition = editions[row['kind']]!;
+        (edition['questions'] as List<Json>).add(
+          jsonDecode(row['record'] as String) as Json,
+        );
+      }
+      return editions;
+    } finally {
+      await catalog.close();
+    }
+  } finally {
+    await directory.delete(recursive: true);
+  }
+}
 
 abstract interface class StudyStore {
   Future<void> write(String key, Object? value);
@@ -340,27 +386,16 @@ class SqliteStore implements StudyStore {
         : jsonDecode(
             await rootBundle.loadString('assets/questions/primer.json'),
           ) as Json;
-    final review =
-        !testFixtures &&
-            kDebugMode &&
-            (appFlavor == 'review' || appFlavor == 'reviewqa')
-        ? jsonDecode(
-            await rootBundle.loadString('assets/official_review/bank.json'),
-          ) as Json
-        : null;
+    final bundled = testFixtures
+        ? const <String, Json>{}
+        : await _loadBundledEditions();
+    final review = testFixtures ? null : bundled['official']!;
+    final psychological = testFixtures ? null : bundled['psychological']!;
     final rules = ExamRules(
       jsonDecode(
         await rootBundle.loadString('assets/questions/exam_rules.json'),
       ),
     );
-    const psychologicalAsset = 'assets/psychological_review/bank.json';
-    final psychological =
-        review != null &&
-            (await AssetManifest.loadFromAssetBundle(rootBundle))
-                .listAssets()
-                .contains(psychologicalAsset)
-        ? jsonDecode(await rootBundle.loadString(psychologicalAsset)) as Json
-        : null;
     final school =
         jsonDecode(await rootBundle.loadString('assets/school.json')) as Json;
     final root = await getDatabasesPath();
@@ -387,6 +422,8 @@ class SqliteStore implements StudyStore {
     final versions = <String, Json>{
       for (final row in await db.query('bank'))
         row['version'] as String: jsonDecode(row['content'] as String) as Json,
+      for (final edition in bundled.values)
+        edition['version'] as String: edition,
     };
     final installed = versions[bank['version']]!;
     final state = {
@@ -408,10 +445,9 @@ class SqliteStore implements StudyStore {
     final archived = [
       for (final edition in versions.values)
         if (edition != installed &&
-            (edition['distribution'] != 'internal-review' ||
-                review != null &&
-                    edition['version'] != review['version'] &&
-                    edition['version'] != psychological?['version']))
+            edition != review &&
+            edition != psychological &&
+            (edition['distribution'] != 'internal-review' || review != null))
           ...(edition['questions'] as List)
               .cast<Json>()
               .where(

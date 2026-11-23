@@ -89,7 +89,7 @@ The Autoschool V1/V2 catalogs use numbered practice sets and separate topic page
 
 Government Decision 385-N sets three screening questions, twenty knowledge questions distributed 2/15/2/1 across statutory sections, a 30-minute limit and an 18/20 pass threshold after screening. The rules remain in `assets/questions/exam_rules.json`. Official mock exam start requires enough verified questions in each section for the selected licence group and language. The automated device suite uses four clearly labeled fixtures and a short exam in an isolated QA database. [Decision 385-N, annex 1 §§14–20](https://www.arlis.am/hy/acts/227433)
 
-### Internal Armenian A/B/C build
+### Armenian A/B/C source validation
 
 Use the validated local snapshot to prepare the internal practice bank. The verifier checks the ten Armenian links against the live index, then compares the SQLite records with the cached PDFs. It checks printed text, option order, answers, diagram placement and raster pixels. The report is written to `build/abc-review-validation.json`.
 
@@ -98,11 +98,9 @@ See the [A/B/C internal validation report](docs/abc-internal-review.md) for the 
 ```powershell
 python -m pip install "PyMuPDF==1.26.7" "pdfplumber==0.11.9" "pypdfium2==5.13.0" "pypdf==6.21.4"
 python tool/prepare_review_bank.py build/question-review/official-2026-11-20-validated --check-live
-flutter build apk --debug --flavor review
-flutter test --no-uninstall --flavor reviewqa -d <device-id> integration_test/review_bank_test.dart
 ```
 
-The `review` debug flavor uses `am.goodstart.good_start` and the existing debug database. Install with `adb install -r` using the same signing identity. The `reviewqa` flavor uses `am.goodstart.good_start.reviewqa` for device tests. The generated bank is Git-ignored, and both flavors are debug-only. Production and the existing QA flavor build without these assets. The numbered practice catalog splits the verified bank into consecutive sets of up to 20 questions. Each test has its own unfinished attempt, and older full-group attempts remain available from Home. Official mock exam eligibility still requires the statutory section tags and verified screening questions. See the [numbered practice and screening audit report](docs/abc-numbered-practice.md).
+The source review exports stay Git-ignored. Android and iOS bundle the verified editions from `assets/catalog/v1`. The numbered practice catalog has 52 sets of 20 questions and a final set of 10. Each test has its own unfinished attempt, and older full-group attempts remain available from Home. Use Android's `reviewqa` flavor for isolated device tests. The `review` debug flavor uses the existing `am.goodstart.good_start` package and debug database.
 
 ### Stage and publish an approved revision
 
@@ -133,49 +131,27 @@ The app accepts `goodstart://app/tests`, `goodstart://app/topics`, `goodstart://
 
 ## iOS validation
 
-### Private iOS Simulator review
+### Full offline iOS Simulator
 
-Codemagic's `good-start-ios-simulator` workflow builds the debug-only `review`
-scheme on Apple silicon with Flutter 3.47.7 and Xcode 26.5. Flutter resolves
-the current iOS plugins through the Runner's existing Swift Package Manager
-integration. The build needs no Apple distribution signing.
+Start **Good Start - Full Offline iOS Simulator** (`good-start-ios-simulator`)
+on `main`. Codemagic verifies the checked-in SQLite catalog and images, runs
+offline integration tests on an iPhone 17 simulator, and builds with
+`flutter build ios --simulator --debug --no-pub`. It uses Flutter 3.47.7 and
+Xcode 26.5 on Apple silicon and requires no signing credentials or asset secrets.
+Download `GoodStart-iOS-Simulator.zip` from the successful build and upload it
+to Appetize. The ZIP has the ARM64 simulator `Runner.app` at its root.
 
-The public checkout bundles the 12-question starter catalog. The private
-review also bundles the validated Armenian A/B/C bank and its diagrams, plus
-the 77 psychological practice exercises and original images. The 49 first-aid
-questions come from the A/B/C bank. On first launch Flutter imports the
-bundled JSON editions into SQLite. Progress stays in the separate SQLite
-`state` table. The PDF source files and staging SQLite database stay local.
+The catalog contains 1,050 Armenian A/B/C questions (including 49 first-aid
+questions), 77 psychological practice questions, and 783 distinct images.
+The owner confirmed public redistribution permission for content from
+Road Police, bibip.am, and varord.am. The checked-in SQLite file has only
+edition and question tables. The app opens it read-only and retains the existing
+on-device database for saved progress and archived editions.
 
-From a workspace with both validated review banks already staged, create the
-archive using Python 3.11 or later:
-
-```powershell
-python tool/review_assets.py pack build/good-start-review-assets.zip
-```
-
-Use storage and simulator access approved for these materials. The project owner
-reports authorization to use the selected third-party psychological materials in
-the app. Public repository redistribution rights for those materials and for the
-official question compilation and diagrams remain unconfirmed. Keep the archive,
-signed download URL, Codemagic artifacts and Appetize session access private.
-
-Upload the archive to approved private storage. In Codemagic, add the following
-secure variables to the `good_start_review_assets` group and give this application
-access to the group.
-
-| Variable | Value |
-| --- | --- |
-| `GOOD_START_REVIEW_ASSETS_URL` | Private HTTPS download URL, such as a signed object URL valid throughout the build |
-| `GOOD_START_REVIEW_ASSETS_SHA256` | SHA-256 printed by the packing command |
-
-Start `good-start-ios-simulator` on `main`. The workflow checks the archive hash
-and question and image inventory, runs a fresh offline SQLite test on an iPhone
-17 simulator, then builds the normal app with
-`flutter build ios --simulator --debug --flavor review --no-pub`.
-Download `build/ios/iphonesimulator/GoodStart-iOS-Simulator.zip` from Codemagic
-and use it for an authorized private Appetize test. The ZIP contains the ARM64
-simulator `Runner.app` at its root.
+Run `python tool/review_assets.py verify` to check the catalog locally.
+The script's `build` action creates a catalog at a fresh output location from
+the two audited local JSON exports and their images. It carries forward question
+and edition IDs and strips camera and text metadata from the images.
 
 ### iPhone validation
 

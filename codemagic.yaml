@@ -1,31 +1,18 @@
 
 workflows:
   good-start-ios-simulator:
-    name: Good Start - Private iOS Simulator Review
+    name: Good Start - Full Offline iOS Simulator
     instance_type: mac_mini_m2
     max_build_duration: 60
 
     environment:
       flutter: 3.47.7
       xcode: "26.5"
-      groups:
-        - good_start_review_assets
 
     scripts:
-      - name: Install verified private review assets
+      - name: Validate bundled SQLite bank and images
         script: |
-          set -euo pipefail
-          : "${GOOD_START_REVIEW_ASSETS_URL:?Configure the private HTTPS archive URL in good_start_review_assets}"
-          : "${GOOD_START_REVIEW_ASSETS_SHA256:?Configure the archive SHA-256 in good_start_review_assets}"
-          archive="$(mktemp -t good-start-review)"
-          trap 'rm -f "$archive"' EXIT
-          if ! curl --silent --fail --location --proto '=https' --proto-redir '=https' \
-              --retry 3 --connect-timeout 20 --max-time 300 --output "$archive" \
-              --url "$GOOD_START_REVIEW_ASSETS_URL"; then
-            echo "Could not download the private review asset archive." >&2
-            exit 1
-          fi
-          python3 tool/review_assets.py install "$archive" "$GOOD_START_REVIEW_ASSETS_SHA256"
+          python3 tool/review_assets.py verify
 
       - name: Install Flutter dependencies
         script: |
@@ -43,11 +30,12 @@ workflows:
                      if device["name"] == "iPhone 17"))
           ')"
           xcrun simctl bootstatus "$simulator" -b
-          flutter test --no-pub --flavor review -d "$simulator" integration_test/review_assets_test.dart
+          flutter test --no-pub -d "$simulator" \
+            integration_test/review_assets_test.dart integration_test/review_bank_test.dart
 
       - name: Build iOS Simulator
         script: |
-          flutter build ios --simulator --debug --flavor review --no-pub
+          flutter build ios --simulator --debug --no-pub
 
       - name: Verify and package simulator app
         script: |
@@ -56,11 +44,10 @@ workflows:
           app="$output/Runner.app"
           test -f "$app/Info.plist"
           xcrun lipo -verify_arch arm64 "$app/Runner"
-          xcrun vtool -arch arm64 -show-build "$app/Runner" | grep -q IOSSIMULATOR
+          xcrun vtool -arch arm64 -show-build "$app/Runner" | grep IOSSIMULATOR
           bundled_assets="$app/Frameworks/App.framework/flutter_assets/assets"
           python3 tool/review_assets.py --assets "$bundled_assets" verify
-          diff -qr -x .gitkeep assets/official_review "$bundled_assets/official_review"
-          diff -qr -x .gitkeep assets/psychological_review "$bundled_assets/psychological_review"
+          diff -qr assets/catalog/v1 "$bundled_assets/catalog/v1"
           ditto -c -k --keepParent "$app" "$output/GoodStart-iOS-Simulator.zip"
 
     artifacts:

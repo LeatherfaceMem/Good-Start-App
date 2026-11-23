@@ -31,14 +31,8 @@ flutter:
     - assets/sounds/
     - assets/school.json
     - assets/questions/
-    - path: assets/official_review/
-      flavors:
-        - review
-        - reviewqa
-    - path: assets/psychological_review/
-      flavors:
-        - review
-        - reviewqa
+    - assets/catalog/v1/questions.sqlite
+    - assets/catalog/v1/images/
     - assets/fonts/OFL-NotoSansArmenian.txt
   fonts:
     - family: Noto Sans Armenian
