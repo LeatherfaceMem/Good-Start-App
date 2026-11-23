@@ -18,6 +18,23 @@ workflows:
         script: |
           flutter pub get --enforce-lockfile
 
+      - name: Build iOS Simulator
+        script: |
+          flutter build ios --simulator --debug --no-pub
+
+      - name: Verify and package simulator app
+        script: |
+          set -euo pipefail
+          output=build/ios/iphonesimulator
+          app="$output/Runner.app"
+          test -f "$app/Info.plist"
+          xcrun lipo "$app/Runner" -verify_arch arm64
+          xcrun vtool -arch arm64 -show-build "$app/Runner" | grep IOSSIMULATOR
+          bundled_assets="$app/Frameworks/App.framework/flutter_assets/assets"
+          python3 tool/review_assets.py --assets "$bundled_assets" verify
+          diff -qr assets/catalog/v1 "$bundled_assets/catalog/v1"
+          ditto -c -k --keepParent "$app" "$output/GoodStart-iOS-Simulator.zip"
+
       - name: Validate Flutter and test offline SQLite on iOS Simulator
         script: |
           set -euo pipefail
@@ -32,23 +49,6 @@ workflows:
           xcrun simctl bootstatus "$simulator" -b
           flutter test --no-pub -d "$simulator" \
             integration_test/review_assets_test.dart integration_test/review_bank_test.dart
-
-      - name: Build iOS Simulator
-        script: |
-          flutter build ios --simulator --debug --no-pub
-
-      - name: Verify and package simulator app
-        script: |
-          set -euo pipefail
-          output=build/ios/iphonesimulator
-          app="$output/Runner.app"
-          test -f "$app/Info.plist"
-          xcrun lipo -verify_arch arm64 "$app/Runner"
-          xcrun vtool -arch arm64 -show-build "$app/Runner" | grep IOSSIMULATOR
-          bundled_assets="$app/Frameworks/App.framework/flutter_assets/assets"
-          python3 tool/review_assets.py --assets "$bundled_assets" verify
-          diff -qr assets/catalog/v1 "$bundled_assets/catalog/v1"
-          ditto -c -k --keepParent "$app" "$output/GoodStart-iOS-Simulator.zip"
 
     artifacts:
       - build/ios/iphonesimulator/GoodStart-iOS-Simulator.zip

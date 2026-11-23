@@ -134,9 +134,9 @@ The app accepts `goodstart://app/tests`, `goodstart://app/topics`, `goodstart://
 ### Full offline iOS Simulator
 
 Start **Good Start - Full Offline iOS Simulator** (`good-start-ios-simulator`)
-on `main`. Codemagic verifies the checked-in SQLite catalog and images, runs
-offline integration tests on an iPhone 17 simulator, and builds with
-`flutter build ios --simulator --debug --no-pub`. It uses Flutter 3.47.7 and
+on `main`. Codemagic verifies the checked-in SQLite catalog and images, builds
+with `flutter build ios --simulator --debug --no-pub`, and runs offline
+integration tests on an iPhone 17 simulator. It uses Flutter 3.47.7 and
 Xcode 26.5 on Apple silicon and requires no signing credentials or asset secrets.
 Download `GoodStart-iOS-Simulator.zip` from the successful build and upload it
 to Appetize. The ZIP has the ARM64 simulator `Runner.app` at its root.
