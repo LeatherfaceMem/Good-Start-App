@@ -1279,8 +1279,13 @@ class SettingsPage extends StatelessWidget {
                 'Офлайн-материалы',
                 'Offline content',
               ),
-              subtitle:
-                  '${study.version} • ${study.questions.length}\n${study.source}',
+              subtitle: study.practiceTests.isEmpty
+                  ? t.primer
+                  : t(
+                      '${study.reviewQuestions.length} տեսական և ${study.psychologicalQuestions.length} հոգեբանական հարց',
+                      '${study.reviewQuestions.length} вопросов по теории и ${study.psychologicalQuestions.length} психологических упражнений',
+                      '${study.reviewQuestions.length} theory questions and ${study.psychologicalQuestions.length} psychological exercises',
+                    ),
               onTap: () => openExternal(context, t, Uri.parse(study.source)),
             ),
             StudyTile(
