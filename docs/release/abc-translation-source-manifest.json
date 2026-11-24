@@ -60,6 +60,7 @@
       146,
       147
     ],
+    "sourceDiagramDifferences": [],
     "validation": "source-staged; semantic answer alignment and visual review pending"
   },
   {
@@ -85,6 +86,7 @@
       57,
       58
     ],
+    "sourceDiagramDifferences": [],
     "validation": "source-staged; semantic answer alignment and visual review pending"
   },
   {
@@ -104,6 +106,7 @@
     "keyMismatchPages": [],
     "textCrosscheckFlags": [],
     "diagramPixelDifferences": [],
+    "sourceDiagramDifferences": [],
     "validation": "source-staged; semantic answer alignment and visual review pending"
   },
   {
@@ -189,6 +192,7 @@
       165,
       181
     ],
+    "sourceDiagramDifferences": [],
     "validation": "source-staged; semantic answer alignment and visual review pending"
   },
   {
@@ -218,6 +222,7 @@
       113,
       114
     ],
+    "sourceDiagramDifferences": [],
     "validation": "source-staged; semantic answer alignment and visual review pending"
   },
   {
@@ -258,6 +263,7 @@
       74,
       75
     ],
+    "sourceDiagramDifferences": [],
     "validation": "source-staged; semantic answer alignment and visual review pending"
   },
   {
@@ -346,6 +352,7 @@
       123,
       126
     ],
+    "sourceDiagramDifferences": [],
     "validation": "source-staged; semantic answer alignment and visual review pending"
   },
   {
@@ -369,6 +376,7 @@
       36,
       41
     ],
+    "sourceDiagramDifferences": [],
     "validation": "source-staged; semantic answer alignment and visual review pending"
   },
   {
@@ -402,6 +410,7 @@
       111,
       112
     ],
+    "sourceDiagramDifferences": [],
     "validation": "source-staged; semantic answer alignment and visual review pending"
   },
   {
@@ -421,6 +430,7 @@
     "keyMismatchPages": [],
     "textCrosscheckFlags": [],
     "diagramPixelDifferences": [],
+    "sourceDiagramDifferences": [],
     "validation": "source-staged; semantic answer alignment and visual review pending"
   },
   {
@@ -460,6 +470,7 @@
       101,
       123
     ],
+    "sourceDiagramDifferences": [],
     "validation": "source-staged; semantic answer alignment and visual review pending"
   },
   {
@@ -484,6 +495,7 @@
       57,
       58
     ],
+    "sourceDiagramDifferences": [],
     "validation": "source-staged; semantic answer alignment and visual review pending"
   },
   {
@@ -503,6 +515,7 @@
     "keyMismatchPages": [],
     "textCrosscheckFlags": [],
     "diagramPixelDifferences": [],
+    "sourceDiagramDifferences": [],
     "validation": "source-staged; semantic answer alignment and visual review pending"
   },
   {
@@ -552,6 +565,7 @@
       165,
       181
     ],
+    "sourceDiagramDifferences": [],
     "validation": "source-staged; semantic answer alignment and visual review pending"
   },
   {
@@ -581,6 +595,7 @@
       120,
       132
     ],
+    "sourceDiagramDifferences": [],
     "validation": "source-staged; semantic answer alignment and visual review pending"
   },
   {
@@ -608,6 +623,7 @@
       29,
       42
     ],
+    "sourceDiagramDifferences": [],
     "validation": "source-staged; semantic answer alignment and visual review pending"
   },
   {
@@ -651,6 +667,7 @@
       77,
       78
     ],
+    "sourceDiagramDifferences": [],
     "validation": "source-staged; semantic answer alignment and visual review pending"
   },
   {
@@ -675,6 +692,7 @@
       37,
       41
     ],
+    "sourceDiagramDifferences": [],
     "validation": "source-staged; semantic answer alignment and visual review pending"
   },
   {
@@ -708,6 +726,7 @@
       111,
       112
     ],
+    "sourceDiagramDifferences": [],
     "validation": "source-staged; semantic answer alignment and visual review pending"
   },
   {
@@ -727,6 +746,7 @@
     "keyMismatchPages": [],
     "textCrosscheckFlags": [],
     "diagramPixelDifferences": [],
+    "sourceDiagramDifferences": [],
     "validation": "source-staged; semantic answer alignment and visual review pending"
   }
 ]
