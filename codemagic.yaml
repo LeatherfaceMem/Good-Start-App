@@ -53,6 +53,60 @@ workflows:
     artifacts:
       - build/ios/iphonesimulator/GoodStart-iOS-Simulator.zip
 
+  good-start-ios-store-screenshots:
+    name: Good Start - iPhone and iPad Store Screenshots
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      flutter: 3.47.7
+      xcode: "26.5"
+    scripts:
+      - name: Validate bundled assets and install Flutter dependencies
+        script: |
+          set -euo pipefail
+          python3 tool/review_assets.py verify --require-localizations
+          flutter pub get --enforce-lockfile
+      - name: Validate and capture the localized app on iPhone and iPad
+        script: |
+          set -euo pipefail
+          devices="$(xcrun simctl list devices available -j)"
+          select_device() {
+            printf '%s' "$devices" | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]["com.apple.CoreSimulator.SimRuntime.iOS-26-5"]
+          selector = sys.argv[1]
+          print(next(device["udid"] for device in devices if device["name"].startswith(selector)))
+          ' "$1"
+          }
+          ipad="$(select_device 'iPad Pro 13-inch')"
+          iphone="$(select_device 'iPhone 17 Pro Max')"
+          capture_device() {
+            local model="$1" simulator="$2"
+            xcrun simctl bootstatus "$simulator" -b
+            GOOD_START_SCREENSHOT_DIR="$PWD/build/store-screenshots/$model" \
+              flutter drive --no-pub -d "$simulator" \
+                --driver=test_driver/store_screenshots_driver.dart \
+                --target=integration_test/store_screenshots_test.dart
+            xcrun simctl shutdown "$simulator"
+          }
+          capture_device iPad "$ipad"
+          capture_device iPhone "$iphone"
+          python3 - <<'PY'
+          import pathlib, struct
+          for model, dimensions in [('iPad', (2064, 2752)), ('iPhone', (1320, 2868))]:
+              screenshots = sorted((pathlib.Path('build/store-screenshots') / model).glob('*.png'))
+              assert len(screenshots) == 18, (model, len(screenshots))
+              for path in screenshots:
+                  with path.open('rb') as image:
+                      header = image.read(24)
+                  assert header[:8] == b'\x89PNG\r\n\x1a\n', path
+                  assert struct.unpack('>II', header[16:24]) == dimensions, path
+          PY
+          ditto -c -k --keepParent build/store-screenshots build/GoodStart-iOS-Store-Screenshots.zip
+    artifacts:
+      - build/store-screenshots/**/*.png
+      - build/GoodStart-iOS-Store-Screenshots.zip
+
   good-start-ios-app-store-release:
     name: Good Start - Signed App Store IPA
     instance_type: mac_mini_m2
