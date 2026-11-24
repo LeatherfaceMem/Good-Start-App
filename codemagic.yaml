@@ -138,6 +138,8 @@ workflows:
       - name: Verify the signed iPhoneOS archive and IPA
         script: |
           set -euo pipefail
+          work="$(mktemp -d)"
+          trap 'rm -rf -- "$work"' EXIT
           app=build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app
           test -f "$app/embedded.mobileprovision"
           plutil -lint "$app/PrivacyInfo.xcprivacy"
@@ -145,10 +147,16 @@ workflows:
           xcrun vtool -arch arm64 -show-build "$app/Runner" | grep -E 'platform IOS[[:space:]]*$'
           codesign --verify --deep --strict "$app"
           codesign -dvv "$app" 2>&1 | grep -E '^(Identifier|TeamIdentifier|Authority)='
-          bundled_assets="$app/Frameworks/App.framework/flutter_assets/assets"
-          python3 tool/review_assets.py --assets "$bundled_assets" verify --require-localizations
-          diff -qr assets/catalog/v1 "$bundled_assets/catalog/v1"
-          work="$(mktemp -d)"
+          security cms -D -i "$app/embedded.mobileprovision" -o "$work/profile.plist"
+          codesign --display --entitlements - --xml "$app" > "$work/archive-entitlements.plist"
+          verify_assets() {
+            local bundled_assets="$1/Frameworks/App.framework/flutter_assets/assets"
+            python3 tool/review_assets.py --assets "$bundled_assets" verify --require-localizations
+            diff -qr assets/catalog/v1 "$bundled_assets/catalog/v1"
+            diff -qr assets/sounds "$bundled_assets/sounds"
+            cmp assets/school.json "$bundled_assets/school.json"
+          }
+          verify_assets "$app"
           ipa=(build/ios/ipa/*.ipa)
           test "${#ipa[@]}" -eq 1
           ditto -x -k "${ipa[0]}" "$work"
@@ -156,9 +164,41 @@ workflows:
           test "${#exported[@]}" -eq 1
           codesign --verify --deep --strict "${exported[0]}"
           codesign -dvv "${exported[0]}" 2>&1 | grep '^Authority=Apple Distribution'
-          /usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "${exported[0]}/Info.plist" | grep -Fx am.goodstart.goodStart
-          diff -qr assets/catalog/v1 "${exported[0]}/Frameworks/App.framework/flutter_assets/assets/catalog/v1"
-          find "${exported[0]}" -name PrivacyInfo.xcprivacy -print -exec plutil -lint {} \;
+          codesign --display --entitlements - --xml "${exported[0]}" > "$work/ipa-entitlements.plist"
+          plutil -lint "${exported[0]}/PrivacyInfo.xcprivacy"
+          while IFS= read -r -d '' manifest; do
+            plutil -lint "$manifest"
+          done < <(find "${exported[0]}" -name PrivacyInfo.xcprivacy -print0)
+          python3 - "$work" "$app" "${exported[0]}" <<'PY'
+          from datetime import datetime, timezone
+          from pathlib import Path
+          import plistlib, re, sys
+
+          work, archive, exported = map(Path, sys.argv[1:])
+          profile = plistlib.loads((work / 'profile.plist').read_bytes())
+          profile_entitlements = profile['Entitlements']
+          bundle_id = 'am.goodstart.goodStart'
+          team = profile_entitlements['com.apple.developer.team-identifier']
+          app_id = profile_entitlements['application-identifier']
+          assert team in profile['TeamIdentifier'], 'Profile team mismatch'
+          assert any(app_id == f'{prefix}.{bundle_id}' for prefix in profile['ApplicationIdentifierPrefix']), app_id
+          assert 'ProvisionedDevices' not in profile and not profile.get('ProvisionsAllDevices')
+          assert not profile_entitlements.get('get-task-allow'), 'Profile permits debugging'
+          assert profile['ExpirationDate'].replace(tzinfo=timezone.utc) > datetime.now(timezone.utc)
+
+          version, build = re.search(r'^version:\s*([\d.]+)\+(\d+)\s*$',
+                                     Path('pubspec.yaml').read_text(), re.MULTILINE).groups()
+          for bundle, manifest in [(archive, 'archive-entitlements.plist'), (exported, 'ipa-entitlements.plist')]:
+              info = plistlib.loads((bundle / 'Info.plist').read_bytes())
+              assert info['CFBundleIdentifier'] == bundle_id
+              assert info['CFBundleShortVersionString'] == version and info['CFBundleVersion'] == build
+              entitlements = plistlib.loads((work / manifest).read_bytes())
+              assert entitlements['application-identifier'] == app_id
+              assert entitlements['com.apple.developer.team-identifier'] == team
+              assert not entitlements.get('get-task-allow'), 'Distribution bundle permits debugging'
+          print(f'Bundle, version, distribution profile and team verified for {bundle_id} {version} ({build})')
+          PY
+          verify_assets "${exported[0]}"
           wc -c "${ipa[0]}"
           shasum -a 256 "${ipa[0]}" | tee build/ios/ipa/CHECKSUMS.txt
     artifacts:
