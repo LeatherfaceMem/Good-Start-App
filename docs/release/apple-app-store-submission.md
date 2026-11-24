@@ -31,6 +31,8 @@ Complete the current age-rating questionnaire using the actual text and images. 
 
 Provide at least one genuine iPhone Dynamic Island medium-display screenshot and one iPad 13-inch screenshot, because the app supports iPad. Use 1–10 screenshots per device size, JPEG or PNG without alpha. For iPhone 17 choose an accepted medium-display resolution such as 1,206 × 2,622. For a supported 13-inch iPad use an accepted portrait size such as 2,064 × 2,752. Capture Armenian and Russian app views. Verify the asset sizes for the enabled App Store Connect listing localizations. [Apple screenshot specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications)
 
+The local `release/GoodStart-iOS-Store-Screenshots.zip` contains checked Armenian, Russian and English captures for both sizes. Select English screenshots for the primary English (U.K.) listing and Russian screenshots for the Russian listing. [Release report](FINAL_RELEASE_REPORT.md)
+
 ## Secure signing setup
 
 1. In the Apple Developer account, confirm active membership and the correct Team, then register the explicit ID `am.goodstart.goodStart` if the team has not registered it.

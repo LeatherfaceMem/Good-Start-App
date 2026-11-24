@@ -396,24 +396,29 @@ void main() {
     final study = Study(TestStore(), ExamRules({}), [], 'test', {});
     addTearDown(study.dispose);
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.binding.setSurfaceSize(const Size(1032, 1376));
     await tester.pumpWidget(MaterialApp(home: SettingsPage(study: study)));
-    for (final (code, title) in [
-      ('hy', 'Գաղտնիության քաղաքականություն'),
-      ('ru', 'Политика конфиденциальности'),
-      ('en', 'Privacy Policy'),
-    ]) {
-      await study.setting('language', code);
-      await tester.pumpAndSettle();
-      final policy = find.text(title);
-      await tester.ensureVisible(policy);
-      await tester.tap(policy);
-      await tester.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsOneWidget);
-      expect(find.textContaining('goodstartcontact@gmail.com'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-      tester.state<NavigatorState>(find.byType(Navigator)).pop();
-      await tester.pumpAndSettle();
+    for (final size in [const Size(1032, 1376), const Size(1376, 1032)]) {
+      await tester.binding.setSurfaceSize(size);
+      for (final (code, title) in [
+        ('hy', 'Գաղտնիության քաղաքականություն'),
+        ('ru', 'Политика конфиденциальности'),
+        ('en', 'Privacy Policy'),
+      ]) {
+        await study.setting('language', code);
+        await tester.pumpAndSettle();
+        final policy = find.text(title);
+        await tester.ensureVisible(policy);
+        await tester.tap(policy);
+        await tester.pumpAndSettle();
+        expect(find.byType(AlertDialog), findsOneWidget);
+        expect(
+          find.textContaining('goodstartcontact@gmail.com'),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+        tester.state<NavigatorState>(find.byType(Navigator)).pop();
+        await tester.pumpAndSettle();
+      }
     }
   });
 }

@@ -12,6 +12,7 @@ import 'review_bank_test.dart' show tapVisible;
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.onlyPumps;
 
   for (final (locale, testName, settings, privacy, submit) in [
     (
@@ -46,8 +47,12 @@ void main() {
       }
 
       Future<void> capture(String name) async {
+        await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        if (Platform.isIOS) await binding.takeScreenshot('$locale-$name');
+        if (Platform.isIOS) {
+          await Future<void>.delayed(const Duration(milliseconds: 250));
+          await binding.takeScreenshot('$locale-$name');
+        }
       }
 
       await tester.pumpWidget(GoodStart(key: ValueKey(locale), study: study));
