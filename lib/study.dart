@@ -58,6 +58,50 @@ class Question {
           (data['practiceGroups'] as List? ?? []).contains(selected);
 }
 
+/// An offline display record with a reviewed mapping to the canonical answers.
+class QuestionTranslation {
+  QuestionTranslation(
+    this.canonicalIdentity,
+    this.canonicalPrompt,
+    List<String> canonicalOptions,
+    this.question,
+    List<int> optionOrder,
+  ) : canonicalOptions = List.unmodifiable(canonicalOptions),
+      optionOrder = List.unmodifiable(optionOrder);
+
+  factory QuestionTranslation.from(Json record) => QuestionTranslation(
+    record['canonicalIdentity'] as String,
+    record['canonicalPrompt'] as String,
+    (record['canonicalOptions'] as List).cast<String>(),
+    Question(record['question'] as Json),
+    (record['optionOrder'] as List).cast<int>(),
+  );
+
+  final String canonicalIdentity, canonicalPrompt;
+  final List<String> canonicalOptions;
+  final Question question;
+
+  /// For each display position, the answer index in the saved session.
+  final List<int> optionOrder;
+
+  bool matches(Question canonical) {
+    final count = canonical.options.length;
+    return canonical.identity == canonicalIdentity &&
+        canonical.prompt == canonicalPrompt &&
+        listEquals(canonical.options, canonicalOptions) &&
+        canonical.id == question.id &&
+        canonical.group == question.group &&
+        canonical.language != question.language &&
+        question.options.length == count &&
+        question.key >= 0 &&
+        question.key < count &&
+        optionOrder.length == count &&
+        optionOrder.toSet().length == count &&
+        optionOrder.every((index) => index >= 0 && index < count) &&
+        optionOrder[question.key] == canonical.key;
+  }
+}
+
 class ExamRules {
   ExamRules(this.data);
   final Json data;
@@ -328,7 +372,8 @@ const _draftPrefix = 'practice-draft:';
 const _resultPrefix = 'practice-result:';
 const _catalogPath = 'assets/catalog/v1';
 
-Future<Map<String, Json>> _loadBundledEditions() async {
+Future<({Map<String, Json> editions, List<QuestionTranslation> translations})>
+_loadBundledCatalog() async {
   final bytes = await rootBundle.load('$_catalogPath/questions.sqlite');
   final directory = await Directory.systemTemp.createTemp(
     'good-start-catalog-',
@@ -353,7 +398,20 @@ Future<Map<String, Json>> _loadBundledEditions() async {
           jsonDecode(row['record'] as String) as Json,
         );
       }
-      return editions;
+      final hasTranslations = await catalog.query(
+        'sqlite_master',
+        columns: ['name'],
+        where: "type = 'table' AND name = 'question_translation'",
+      );
+      final translations = hasTranslations.isEmpty
+          ? const <QuestionTranslation>[]
+          : [
+              for (final row in await catalog.query('question_translation'))
+                QuestionTranslation.from(
+                  jsonDecode(row['record'] as String) as Json,
+                ),
+            ];
+      return (editions: editions, translations: translations);
     } finally {
       await catalog.close();
     }
@@ -386,9 +444,8 @@ class SqliteStore implements StudyStore {
         : jsonDecode(
             await rootBundle.loadString('assets/questions/primer.json'),
           ) as Json;
-    final bundled = testFixtures
-        ? const <String, Json>{}
-        : await _loadBundledEditions();
+    final bundledCatalog = testFixtures ? null : await _loadBundledCatalog();
+    final bundled = bundledCatalog?.editions ?? const <String, Json>{};
     final review = testFixtures ? null : bundled['official']!;
     final psychological = testFixtures ? null : bundled['psychological']!;
     final rules = ExamRules(
@@ -483,6 +540,7 @@ class SqliteStore implements StudyStore {
       },
       source: installed['source'],
       school: school,
+      translations: bundledCatalog?.translations ?? const [],
     );
   }
 
@@ -530,7 +588,13 @@ class Study extends ChangeNotifier {
     AnswerSounds? answerSounds,
     this.school = const {},
     this.source = 'https://roadpolice.am/hy/viv-exam',
+    Iterable<QuestionTranslation> translations = const [],
   }) : _examBankVersion = reviewVersion ?? version,
+       _translations = {
+         for (final translation in translations)
+           (translation.canonicalIdentity, translation.question.language):
+               translation,
+       },
        answerSounds = answerSounds ?? AnswerSounds(),
        settings = {...?state['settings'] as Json?},
        bookmarks = {...?(state['bookmarks'] as List?)?.cast<String>()},
@@ -578,6 +642,17 @@ class Study extends ChangeNotifier {
   final List<Question> reviewQuestions;
   final List<Question> psychologicalQuestions;
   final String _examBankVersion;
+  final Map<(String, String), QuestionTranslation> _translations;
+  QuestionTranslation? translationOf(Question canonical) {
+    final translation = _translations[(canonical.identity, language)];
+    return translation != null && translation.matches(canonical)
+        ? translation
+        : null;
+  }
+
+  Question displayQuestion(Question canonical) =>
+      translationOf(canonical)?.question ?? canonical;
+
   late final List<PracticeTest> practiceTests;
   late final MockExamPool mockExam;
   final _practiceDrafts = <String, Session>{};

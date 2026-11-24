@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:good_start/branding.dart';
 import 'package:good_start/main.dart';
 import 'package:good_start/navigation.dart';
+import 'package:good_start/session_view.dart';
 import 'package:good_start/study.dart';
 import 'package:good_start/visuals.dart';
 import 'package:lottie/lottie.dart';
@@ -17,6 +18,121 @@ class TestStore implements StudyStore {
 }
 
 void main() {
+  testWidgets('translated options preserve canonical answers and bookmarks', (
+    tester,
+  ) async {
+    final armenian = Question({
+      'id': 'example',
+      'group': 'ABC',
+      'language': 'hy',
+      'prompt': 'Հայերեն հարց',
+      'options': ['Առաջին', 'Երկրորդ'],
+      'key': 0,
+    });
+    final russian = Question({
+      ...armenian.data,
+      'language': 'ru',
+      'prompt': 'Русский вопрос',
+      'options': ['Второй', 'Первый'],
+      'key': 1,
+    });
+    final study = Study(
+      TestStore(),
+      ExamRules({}),
+      [armenian],
+      'test',
+      {
+        'settings': {'soundEffects': false, 'haptics': false},
+      },
+      translations: [
+        QuestionTranslation(
+          armenian.identity,
+          armenian.prompt,
+          armenian.options,
+          russian,
+          [1, 0],
+        ),
+      ],
+    );
+    addTearDown(study.dispose);
+    final session = await study.begin('Practice', [armenian]);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SessionView(study: study, session: session),
+      ),
+    );
+    expect(find.text(armenian.prompt), findsOneWidget);
+
+    await study.setting('language', 'ru');
+    await tester.pumpAndSettle();
+    expect(find.text(russian.prompt), findsOneWidget);
+    await tester.tap(find.byKey(const Key('answer-1')));
+    await tester.pumpAndSettle();
+    expect(session.answers, {0: 0});
+    expect(session.correct, 1);
+    await tester.tap(find.byKey(const Key('bookmark-question')));
+    expect(study.bookmarks, {armenian.identity});
+
+    await study.setting('language', 'en');
+    await tester.pumpAndSettle();
+    expect(
+      find.text('This question is available in Armenian.'),
+      findsOneWidget,
+    );
+    expect(session.questions.single, same(armenian));
+    expect(session.correct, 1);
+    final selected = tester.widget<GoodStartAnswerOption>(
+      find.byKey(const Key('answer-0')),
+    );
+    expect(selected.chosen, isTrue);
+  });
+
+  testWidgets('privacy opens an offline copy in the active language', (
+    tester,
+  ) async {
+    const base = 'https://leatherfacemem.github.io/good-start-legal/';
+    final study = Study(
+      TestStore(),
+      ExamRules({}),
+      [],
+      'test',
+      {},
+      school: {
+        'privacyUrl': '${base}privacy/',
+        'supportUrl': '${base}support/',
+      },
+    );
+    addTearDown(study.dispose);
+    for (final (locale, path) in [('hy', ''), ('ru', 'ru/'), ('en', 'en/')]) {
+      await study.setting('language', locale);
+      expect(
+        legalPageUrl(study, 'privacyUrl').toString(),
+        '$base${path}privacy/',
+      );
+      expect(
+        legalPageUrl(study, 'supportUrl').toString(),
+        '$base${path}support/',
+      );
+    }
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showPrivacy(context, Words(study)),
+              child: const Text('Policy'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Policy'));
+    await tester.pumpAndSettle();
+    expect(find.text('Privacy Policy'), findsOneWidget);
+    expect(find.textContaining('stored on your device'), findsOneWidget);
+    expect(find.text('Open online'), findsOneWidget);
+  });
+
   testWidgets('Topics exposes first aid and the psychological empty state', (
     tester,
   ) async {

@@ -30,6 +30,11 @@ class Words {
     'Упражнения Good Start на основе правил дорожного движения Армении.',
     'Good Start exercises based on Armenia’s road rules.',
   );
+  String get armenianQuestion => call(
+    'Հարցը հասանելի է հայերեն։',
+    'Вопрос доступен на армянском.',
+    'This question is available in Armenian.',
+  );
 }
 
 Duration motion(BuildContext context) => MediaQuery.disableAnimationsOf(context)

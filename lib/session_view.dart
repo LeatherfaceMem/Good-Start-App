@@ -227,9 +227,19 @@ class _SessionViewState extends State<SessionView> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final question = session.questions[session.index];
-    final selected = session.answers[session.index];
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: study,
+    builder: (context, _) => buildSession(context),
+  );
+
+  Widget buildSession(BuildContext context) {
+    final canonical = session.questions[session.index];
+    final translation = study.translationOf(canonical);
+    final question = translation?.question ?? canonical;
+    final saved = session.answers[session.index];
+    final selected = saved == null
+        ? null
+        : translation?.optionOrder.indexOf(saved) ?? saved;
     final feedback = !session.exam && selected != null;
     final correct = selected == question.key;
     final end = session.index == accessible - 1;
@@ -242,7 +252,12 @@ class _SessionViewState extends State<SessionView> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          session.exam ? practiceExamTitle(t) : session.label,
+          session.exam
+              ? practiceExamTitle(t)
+              : switch (session.testNumber) {
+                  final number? => practiceTitle(t, number),
+                  null => session.label,
+                },
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
@@ -262,11 +277,11 @@ class _SessionViewState extends State<SessionView> {
             IconButton(
               key: const Key('bookmark-question'),
               onPressed: () async {
-                await study.bookmark(question);
+                await study.bookmark(canonical);
                 if (mounted) setState(() {});
               },
               icon: Icon(
-                study.bookmarks.contains(question.identity)
+                study.bookmarks.contains(canonical.identity)
                     ? Icons.bookmark
                     : Icons.bookmark_border,
               ),
@@ -313,6 +328,11 @@ class _SessionViewState extends State<SessionView> {
                     if (question.instructional)
                       Text(
                         t.primer,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    if (question.language == 'hy' && study.language != 'hy')
+                      Text(
+                        t.armenianQuestion,
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     if (session.index < session.screening)
@@ -368,7 +388,8 @@ class _SessionViewState extends State<SessionView> {
                                 : 0,
                             onTap: feedback || finishing || locked
                                 ? null
-                                : () => choose(i),
+                                : () =>
+                                      choose(translation?.optionOrder[i] ?? i),
                           ),
                       ],
                     ),
@@ -659,7 +680,12 @@ class _ResultPageState extends State<ResultPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: study,
+    builder: (context, _) => buildResults(context),
+  );
+
+  Widget buildResults(BuildContext context) {
     final t = Words(study);
     final total = session.questions.length - session.screening;
     final rate = session.correct / total;
@@ -880,51 +906,54 @@ class _ResultPageState extends State<ResultPage> {
               selected: wrongOnly,
               onSelected: (value) => setState(() => wrongOnly = value),
             ),
-            for (final (i, q) in session.questions.indexed)
+            for (final (i, canonical) in session.questions.indexed)
               if ((!custom ||
                       session.screeningPassed ||
                       i < session.screening) &&
                   (!wrongOnly ||
                       session.answers[i] != null &&
-                          session.answers[i] != q.key))
-                Card(
-                  child: ExpansionTile(
-                    leading: Icon(
-                      session.answers[i] == null
-                          ? Icons.remove_circle_outline
-                          : session.answers[i] == q.key
-                          ? Icons.check_circle_outline
-                          : Icons.cancel_outlined,
-                    ),
-                    title: Text(q.prompt),
-                    children: [
-                      ListTile(
-                        title: Text(
-                          t('Քո պատասխանը', 'Твой ответ', 'Your answer'),
-                        ),
-                        subtitle: Text(
-                          session.answers[i] == null
-                              ? '—'
-                              : q.options[session.answers[i]!],
-                        ),
-                      ),
-                      ListTile(
-                        title: Text(
-                          t(
-                            'Ճիշտ պատասխանը',
-                            'Правильный ответ',
-                            'Correct answer',
-                          ),
-                        ),
-                        subtitle: Text(q.options[q.key]),
-                      ),
-                      if (q.explanation case final explanation?)
-                        ListTile(subtitle: Text(explanation)),
-                    ],
-                  ),
-                ),
+                          session.answers[i] != canonical.key))
+                answerReview(t, i, canonical),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget answerReview(Words t, int i, Question canonical) {
+    final translation = study.translationOf(canonical);
+    final q = translation?.question ?? canonical;
+    final saved = session.answers[i];
+    final selected = saved == null
+        ? null
+        : translation?.optionOrder.indexOf(saved) ?? saved;
+    return Card(
+      child: ExpansionTile(
+        leading: Icon(
+          selected == null
+              ? Icons.remove_circle_outline
+              : selected == q.key
+              ? Icons.check_circle_outline
+              : Icons.cancel_outlined,
+        ),
+        title: Text(q.prompt),
+        subtitle: q.language == 'hy' && study.language != 'hy'
+            ? Text(t.armenianQuestion)
+            : null,
+        children: [
+          ListTile(
+            title: Text(t('Քո պատասխանը', 'Твой ответ', 'Your answer')),
+            subtitle: Text(selected == null ? '—' : q.options[selected]),
+          ),
+          ListTile(
+            title: Text(
+              t('Ճիշտ պատասխանը', 'Правильный ответ', 'Correct answer'),
+            ),
+            subtitle: Text(q.options[q.key]),
+          ),
+          if (q.explanation case final explanation?)
+            ListTile(subtitle: Text(explanation)),
+        ],
       ),
     );
   }

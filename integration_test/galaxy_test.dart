@@ -179,7 +179,7 @@ void main() {
       await (afterExpiry.store as SqliteStore).db.close();
     },
   );
-  testWidgets('offline starter diagrams and data from the previous app', (
+  testWidgets('offline catalog diagrams and data from the previous app', (
     tester,
   ) async {
     HttpOverrides.global = OfflineHttp();
@@ -225,11 +225,16 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Թեստ 1'));
     await waitFor(tester, find.byKey(const Key('answer-0')));
+    final question = study
+        .practiceDraft(study.practiceTests.first.id)!
+        .questions
+        .first;
+    expect(question.image, isNotNull);
     final diagram = find.byWidgetPredicate(
       (w) =>
           w is Image &&
           w.image is AssetImage &&
-          (w.image as AssetImage).assetName.endsWith('primer-red-signal.png'),
+          (w.image as AssetImage).assetName == question.image,
     );
     await tester.ensureVisible(diagram);
     await tester.tap(diagram);
@@ -237,8 +242,9 @@ void main() {
     expect(find.byType(InteractiveViewer), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byKey(const Key('answer-1')));
-    await tester.tap(find.byKey(const Key('answer-1')));
+    final correctAnswer = find.byKey(Key('answer-${question.key}'));
+    await tester.ensureVisible(correctAnswer);
+    await tester.tap(correctAnswer);
     await tester.pumpAndSettle();
     expect(find.text('Ճիշտ պատասխան'), findsOneWidget);
     final current = study.store as SqliteStore;

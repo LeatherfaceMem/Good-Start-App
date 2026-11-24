@@ -152,8 +152,10 @@ def verify(catalog):
         require(db.execute("PRAGMA foreign_key_check").fetchall() == [],
                 "Catalog has orphaned questions")
         require(db.execute("PRAGMA user_version").fetchone() == (1,), "Unsupported catalog schema")
-        require(db.execute("SELECT type, name FROM sqlite_master ORDER BY name").fetchall() ==
-                [("table", "edition"), ("table", "question"), ("index", "sqlite_autoindex_edition_2")],
+        objects = set(db.execute("SELECT type, name FROM sqlite_master"))
+        base = {("table", "edition"), ("table", "question"), ("index", "sqlite_autoindex_edition_2")}
+        translation_table = ("table", "question_translation")
+        require(objects in (base, base | {translation_table}),
                 "Unexpected schema objects in the question-only catalog")
         for table, columns in (("edition", ["kind", "version", "source"]),
                                ("question", ["kind", "position", "record"])):
@@ -163,6 +165,7 @@ def verify(catalog):
                     db.execute("SELECT kind, version, source FROM edition")}
         require(editions.keys() == BANKS.keys(), "Expected official and psychological editions")
         seen = set()
+        canonical = {}
         hashes = {}
         for kind, (version, source) in editions.items():
             require(bool(version) and public_url(source), f"Invalid edition: {kind}")
@@ -191,6 +194,7 @@ def verify(catalog):
                         and type(key) is int and 0 <= key < len(options),
                         f"{kind}: invalid question or key for {identity}")
                 seen.add(identity)
+                canonical[f"{row['language']}:{identity}"] = row
                 for alternative in row.get("alternateSources", []):
                     require(alternative.keys() <= ALTERNATE_FIELDS and public_url(alternative["source"]),
                             f"Invalid alternate source: {identity}")
@@ -226,11 +230,64 @@ def verify(catalog):
                         "Expected 49 verified first-aid questions from the audited Group 10")
             else:
                 require(len(images) == 77, "Expected 77 distinct psychological images")
+        if translation_table in objects:
+            verify_translations(db, catalog, canonical, hashes)
         require({path.name for path in (catalog / "images").iterdir()} == hashes.keys(),
                 "Catalog image directory contains unreferenced files")
         require({path.name for path in catalog.iterdir()} == {"questions.sqlite", "images"},
                 "Unexpected files beside the catalog")
     print("Verified 1,050 A/B/C questions (49 first aid), 77 psychological questions, and 783 images.")
+
+
+def verify_translations(db, catalog, canonical, hashes):
+    columns = db.execute("PRAGMA table_info(question_translation)").fetchall()
+    require([(col[1], col[5]) for col in columns] ==
+            [("canonical_identity", 1), ("language", 2), ("record", 0)],
+            "Unexpected translation schema")
+    coverage = {"ru": 0, "en": 0}
+    for identity, language, raw in db.execute(
+        "SELECT canonical_identity, language, record FROM question_translation"
+    ):
+        original = canonical.get(identity)
+        require(original is not None and language in coverage, f"Invalid translation identity: {identity}")
+        record = json.loads(raw)
+        require(set(record) == {"canonicalIdentity", "canonicalPrompt", "canonicalOptions", "question", "optionOrder"}
+                and record["canonicalIdentity"] == identity and record["canonicalPrompt"] == original["prompt"]
+                and record["canonicalOptions"] == original["options"], f"Translation source differs: {identity}")
+        row = record["question"]
+        order = record["optionOrder"]
+        count = len(original["options"])
+        key = row["key"]
+        require(row.keys() <= QUESTION_FIELDS and row["id"] == original["id"]
+                and row["group"] == original["group"] and row["language"] == language
+                and row["verified"] is True and row["verificationReference"].strip()
+                and row["prompt"].strip() and all(option.strip() for option in row["options"])
+                and len(row["options"]) == count
+                and type(key) is int and 0 <= key < count
+                and isinstance(order, list) and all(type(index) is int for index in order)
+                and sorted(order) == list(range(count)) and order[key] == original["key"],
+                f"Invalid translated question or answer mapping: {identity}:{language}")
+        source = row["source"]
+        require(public_url(source), f"Invalid translated source: {identity}:{language}")
+        if original["origin"] == "official-review":
+            group = original["sourceGroup"]
+            require(str(row["sourceGroup"]) == str(group) and row["number"] == original["number"]
+                    and urlsplit(source).path == f"/exam/abc/{language}/{group}.pdf",
+                    f"Invalid translated A/B/C source: {identity}:{language}")
+        image = row.get("image")
+        require(bool(image) == bool(original.get("image")), f"Missing or extra translated diagram: {identity}:{language}")
+        if image:
+            name = image.removeprefix(IMAGE_PREFIX)
+            require(image == IMAGE_PREFIX + name and re.fullmatch(r"(?:diagram-)?[0-9a-f]{64}\.(png|jpg)", name),
+                    f"Invalid translated diagram path: {identity}:{language}")
+            if name not in hashes:
+                path = catalog / "images" / name
+                payload = path.read_bytes()
+                require(payload == image_bytes(path), f"Unexpected translated diagram metadata: {name}")
+                hashes[name] = sha256(payload).hexdigest()
+            require(hashes[name] == row["imageSha256"], f"Translated diagram checksum mismatch: {name}")
+        coverage[language] += 1
+    print("Verified translated display records:", coverage)
 
 
 def main():

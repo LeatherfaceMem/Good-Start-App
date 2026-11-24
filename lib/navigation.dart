@@ -391,8 +391,8 @@ class _StudyNavigationState extends State<StudyNavigation> {
                   Text(
                     t(
                       'Կիրառվում է ընդհանուր հայերեն A/B/C հարցաշարը։',
-                      'Используется общий армянский банк A/B/C.',
-                      'All listed categories use the shared Armenian A/B/C bank.',
+                      'Используется общий банк вопросов A/B/C.',
+                      'All listed categories use the shared A/B/C question bank.',
                     ),
                   ),
                 ],
@@ -1038,13 +1038,16 @@ class _QuestionLibraryState extends State<QuestionLibrary> {
                 onPressed: () => widget.start(widget.title, filtered),
                 child: Text(t('Վարժվել', 'Тренироваться', 'Practice')),
               ),
-            for (final q in filtered)
-              StudyTile(
-                icon: Icons.help_outline,
-                title: q.prompt,
-                subtitle: q.topic,
-                onTap: () => widget.start(widget.title, [q]),
-              ),
+            for (final canonical in filtered)
+              if (study.displayQuestion(canonical) case final displayed)
+                StudyTile(
+                  icon: Icons.help_outline,
+                  title: displayed.prompt,
+                  subtitle: displayed.language == 'hy' && study.language != 'hy'
+                      ? t.armenianQuestion
+                      : displayed.topic,
+                  onTap: () => widget.start(widget.title, [canonical]),
+                ),
           ],
         ),
       );
@@ -1282,23 +1285,15 @@ class SettingsPage extends StatelessWidget {
             ),
             StudyTile(
               icon: Icons.lock_outline,
-              title: t('Գաղտնիություն', 'Конфиденциальность', 'Privacy'),
-              onTap: () => study.school['privacyUrl'] is String
-                  ? openExternal(
-                      context,
-                      t,
-                      Uri.parse(study.school['privacyUrl']),
-                    )
-                  : showAbout(
-                      context,
-                      t('Գաղտնիություն', 'Конфиденциальность', 'Privacy'),
-                      t(
-                        'Ուսման տվյալները պահվում են այս սարքում։ Հաշիվ անհրաժեշտ չէ։',
-                        'Данные обучения хранятся на этом устройстве. Учётная запись не нужна.',
-                        'Learning data is stored on this device. No account is required.',
-                      ),
-                    ),
+              title: privacyTitle(t),
+              onTap: () => showPrivacy(context, t),
             ),
+            if (legalPageUrl(study, 'supportUrl') case final support?)
+              StudyTile(
+                icon: Icons.help_outline,
+                title: t('Աջակցություն', 'Поддержка', 'Support'),
+                onTap: () => openExternal(context, t, support),
+              ),
             StudyTile(
               icon: Icons.info_outline,
               title: t('Հավելվածի մասին', 'О приложении', 'About the app'),
@@ -1464,6 +1459,66 @@ Future<void> openExternal(BuildContext context, Words t, Uri uri) async {
       ),
     );
   }
+}
+
+Uri? legalPageUrl(Study study, String field) {
+  final configured = study.school[field];
+  if (configured is! String) return null;
+  final url = Uri.tryParse(configured);
+  if (url == null || url.scheme != 'https' || url.host.isEmpty) return null;
+  final lang = study.language;
+  if (lang != 'ru' && lang != 'en') return url;
+  final segments = url.pathSegments.where((part) => part.isNotEmpty).toList();
+  if (segments.isEmpty) return url;
+  segments.insert(segments.length - 1, lang);
+  return url.replace(pathSegments: [...segments, '']);
+}
+
+String privacyTitle(Words t) => t(
+  'Գաղտնիության քաղաքականություն',
+  'Политика конфиденциальности',
+  'Privacy Policy',
+);
+
+Future<void> showPrivacy(BuildContext context, Words t) {
+  final online = legalPageUrl(t.study, 'privacyUrl');
+  return showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      scrollable: true,
+      title: Text(privacyTitle(t)),
+      content: Text(
+        t(
+          'Good Start — Ավտոդպրոց։ Այս քաղաքականությունն ուժի մեջ է 2026 թ. նոյեմբերի 24-ից։ Ծրագրի հրապարակային հաշիվը GitHub-ում LeatherfaceMem-ն է։ Հաշիվ անհրաժեշտ չէ։\n\n'
+              'Պատասխանները, ընթացիկ փորձերը, արդյունքները, էջանիշները և կարգավորումները պահվում են սարքում։ Ըստ ցանկության հիշեցումները օգտագործում են սարքի ժամային գոտին և համակարգային ծանուցումները։\n\n'
+              'Հավելվածը ուսման տվյալները չի ուղարկում մշակողին և չի օգտագործում գովազդի, վերլուծության կամ խափանումների հաշվետվության ծառայություններ։ Արտաքին հղումները բացվում են դիտարկիչում։ Կայքն ու աջակցության հարթակը սպասարկում է GitHub-ը՝ իր կանոններով։\n\n'
+              'Կարգավորումներից կարող եք ջնջել փորձերը, պատմությունը և էջանիշները՝ պահպանելով կարգավորումները։ Համակարգային պահուստավորումը կախված է սարքի կարգավորումներից։ Հավելվածը տարիք կամ ծննդյան ամսաթիվ չի պահանջում։\n\n'
+          'Գաղտնիության հարցերի համար գրեք goodstartcontact@gmail.com հասցեին։ Անձնական տեղեկություններ մի հրապարակեք։ Թարմացումները հրապարակվում են առցանց։',
+          'Good Start — Автошкола. Политика действует с 24 ноября 2026 года. Публичный аккаунт проекта на GitHub — LeatherfaceMem. Учётная запись не требуется.\n\n'
+              'Ответы, текущие попытки, результаты, закладки и настройки хранятся на устройстве. Для необязательных напоминаний используются часовой пояс устройства и системные уведомления.\n\n'
+              'Приложение не передаёт учебные данные разработчику и не использует сервисы рекламы, аналитики или отчётности о сбоях. Внешние ссылки открываются в браузере. Сайт и канал поддержки работают на GitHub по его правилам.\n\n'
+              'В настройках можно удалить попытки, историю и закладки, сохранив настройки. Резервное копирование зависит от настроек устройства. Приложение не запрашивает возраст или дату рождения.\n\n'
+          'По вопросам конфиденциальности пишите на goodstartcontact@gmail.com. Не публикуйте личные сведения. Обновления публикуются на сайте.',
+          'Good Start — Driving School. Effective November 24, 2026. The public project account on GitHub is LeatherfaceMem. You can use the app without an account.\n\n'
+              'Answers, attempts, results, bookmarks, and settings are stored on your device. Optional reminders use your device time zone and system notifications.\n\n'
+              'The app does not send learning data to the developer or use advertising, analytics, or crash-reporting services. External links open in your browser. GitHub hosts the site and support channel under its own privacy terms.\n\n'
+              'Use Settings → Reset learning progress to remove attempts, history, and bookmarks while keeping your settings. System backups depend on device settings. The app does not request your age or birth date.\n\n'
+          'For privacy questions, email goodstartcontact@gmail.com. Keep personal information out of public posts. Policy updates are published online.',
+        ),
+      ),
+      actions: [
+        if (online != null)
+          TextButton(
+            onPressed: () => openExternal(context, t, online),
+            child: Text(t('Բացել առցանց', 'Открыть на сайте', 'Open online')),
+          ),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(MaterialLocalizations.of(context).closeButtonLabel),
+        ),
+      ],
+    ),
+  );
 }
 
 String practiceExamTitle(Words t) => t(
