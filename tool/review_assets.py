@@ -33,6 +33,7 @@ ALTERNATE_FIELDS = {"id", "sourceOrder", "source", "sourceProvider"}
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 PNG_CHUNKS = {b"IHDR", b"PLTE", b"IDAT", b"IEND", b"tRNS", b"cHRM",
               b"gAMA", b"sRGB", b"iCCP", b"sBIT", b"pHYs"}
+OFFICIAL_DIAGRAM = r"diagram-[0-9a-f]{64}\.(?:png|webp)"
 SCHEMA = """
 CREATE TABLE edition (
     kind TEXT PRIMARY KEY,
@@ -76,6 +77,26 @@ def image_bytes(path):
             if chunk == b"IEND":
                 return bytes(clean)
             offset = end
+    elif path.suffix == ".webp":
+        require(data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+                and int.from_bytes(data[4:8], "little") == len(data) - 8,
+                f"Malformed WebP: {path.name}")
+        offset = 12
+        chunks = []
+        while offset + 8 <= len(data):
+            chunk = data[offset:offset + 4]
+            size = int.from_bytes(data[offset + 4:offset + 8], "little")
+            end = offset + 8 + size + size % 2
+            require(end <= len(data) and chunk in {b"VP8X", b"ICCP", b"VP8L"},
+                    f"Unexpected WebP chunk: {path.name}")
+            if chunk == b"VP8L":
+                require(size >= 5 and data[offset + 8] == 0x2F,
+                        f"Invalid lossless WebP header: {path.name}")
+            chunks.append(chunk)
+            offset = end
+        require(offset == len(data) and chunks.count(b"VP8L") == 1
+                and len(chunks) == len(set(chunks)), f"Invalid lossless WebP: {path.name}")
+        return data
     elif path.suffix == ".jpg":
         require(data.startswith(b"\xff\xd8") and data.endswith(b"\xff\xd9"),
                 f"Malformed JPEG: {path.name}")
@@ -144,6 +165,13 @@ def build(assets):
         staged.rename(destination)
 
 
+def audited_image(path):
+    if path is not None and path.endswith(".webp"):
+        # The digest-based stem identifies the same audited source diagram.
+        return path.removesuffix(".webp") + ".png"
+    return path
+
+
 def verify(catalog, *, required_languages=(), image_directory=None):
     image_dir = image_directory or catalog / "images"
     database = (catalog / "questions.sqlite").resolve()
@@ -177,7 +205,7 @@ def verify(catalog, *, required_languages=(), image_directory=None):
                     f"Expected {count} ordered {kind} questions")
             rows = [json.loads(record) for _, record in entries]
             mappings = [
-                [row["id"], row["prompt"], row["options"], row["key"], row.get("image")]
+                [row["id"], row["prompt"], row["options"], row["key"], audited_image(row.get("image"))]
                 for row in rows
             ]
             encoded = json.dumps(mappings, ensure_ascii=False, separators=(",", ":")).encode()
@@ -205,7 +233,7 @@ def verify(catalog, *, required_languages=(), image_directory=None):
                             f"Unverified psychological question or missing image: {identity}")
                 if image:
                     name = image.removeprefix(IMAGE_PREFIX)
-                    pattern = r"diagram-[0-9a-f]{64}\.png" if kind == "official" else r"[0-9a-f]{64}\.(png|jpg)"
+                    pattern = OFFICIAL_DIAGRAM if kind == "official" else r"[0-9a-f]{64}\.(png|jpg)"
                     require(image == IMAGE_PREFIX + name and re.fullmatch(pattern, name),
                             f"Unexpected image path: {identity}")
                     if name not in hashes:
@@ -297,7 +325,8 @@ def verify_translations(db, image_dir, canonical, hashes):
         require(bool(image) == bool(original.get("image")), f"Missing or extra translated diagram: {identity}:{language}")
         if image:
             name = image.removeprefix(IMAGE_PREFIX)
-            require(image == IMAGE_PREFIX + name and re.fullmatch(r"(?:diagram-)?[0-9a-f]{64}\.(png|jpg)", name),
+            pattern = OFFICIAL_DIAGRAM if original["origin"] == "official-review" else r"[0-9a-f]{64}\.(png|jpg)"
+            require(image == IMAGE_PREFIX + name and re.fullmatch(pattern, name),
                     f"Invalid translated diagram path: {identity}:{language}")
             if name not in hashes:
                 path = image_dir / name

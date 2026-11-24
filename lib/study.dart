@@ -653,6 +653,18 @@ class Study extends ChangeNotifier {
   Question displayQuestion(Question canonical) =>
       translationOf(canonical)?.question ?? canonical;
 
+  late final _optimizedDiagrams = {
+    for (final question in reviewQuestions)
+      if (question.image case final String path when path.endsWith('.webp'))
+        '${path.substring(0, path.length - '.webp'.length)}.png': path,
+  };
+
+  String? questionImage(Question question) {
+    final path = question.image;
+    // Saved attempts can still refer to the PNG from an older release.
+    return _optimizedDiagrams[path] ?? path;
+  }
+
   late final List<PracticeTest> practiceTests;
   late final MockExamPool mockExam;
   final _practiceDrafts = <String, Session>{};

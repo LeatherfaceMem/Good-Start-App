@@ -1296,7 +1296,7 @@ class SettingsPage extends StatelessWidget {
               onTap: () => showAboutDialog(
                 context: context,
                 applicationName: 'Good Start',
-                applicationVersion: '1.2.1',
+                applicationVersion: '1.2.2',
                 applicationLegalese: t(
                   'Վարորդական տեսության ուսուցման անկախ հավելված։ Այն չի ներկայացնում Հայաստանի Հանրապետության պետական մարմինները և չունի նրանց հավանությունը։',
                   'Независимое приложение для изучения теории вождения. Оно не представляет государственные органы Армении и не заявляет об их одобрении.',

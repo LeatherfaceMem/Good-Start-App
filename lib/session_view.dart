@@ -236,6 +236,7 @@ class _SessionViewState extends State<SessionView> {
     final canonical = session.questions[session.index];
     final translation = study.translationOf(canonical);
     final question = translation?.question ?? canonical;
+    final image = study.questionImage(question);
     final saved = session.answers[session.index];
     final selected = saved == null
         ? null
@@ -369,9 +370,7 @@ class _SessionViewState extends State<SessionView> {
                       ),
                     GoodStartQuestionCard(
                       prompt: question.prompt,
-                      diagram: question.image == null
-                          ? null
-                          : diagram(question.image!),
+                      diagram: image == null ? null : diagram(image),
                       answers: [
                         for (final (i, option) in question.options.indexed)
                           GoodStartAnswerOption(

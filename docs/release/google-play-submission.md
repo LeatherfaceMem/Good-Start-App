@@ -5,7 +5,7 @@
 | Field | Value |
 | --- | --- |
 | Package | `am.goodstart.good_start` |
-| Version | 1.2.1, version code 4 |
+| Version | 1.2.2, version code 5 |
 | Category | Education |
 | Contact | goodstartcontact@gmail.com |
 | Privacy policy | [Good Start Privacy Policy](https://leatherfacemem.github.io/good-start-legal/privacy/) |

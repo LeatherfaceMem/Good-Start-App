@@ -165,6 +165,16 @@ void main() {
       ...legacyQuestion.data,
       'image': 'assets/psychological_review/${image.split('/').last}',
     };
+    final diagramIndex = exam.questions.indexWhere(
+      (question) => question.image?.endsWith('.webp') == true,
+    );
+    expect(diagramIndex, greaterThanOrEqualTo(3));
+    final diagramQuestion = exam.questions[diagramIndex];
+    final diagram = diagramQuestion.image!;
+    (snapshot['questions'] as List)[diagramIndex] = {
+      ...diagramQuestion.data,
+      'image': '${diagram.substring(0, diagram.length - 5)}.png',
+    };
     await study.store.write('active', snapshot);
     await study.store.write('history', [
       {
@@ -191,6 +201,14 @@ void main() {
     expect(reopened.language, 'ru');
     expect(reopened.active!.questions.first.image, image);
     expect(reopened.history.single.questions.first.image, image);
+    expect(
+      reopened.questionImage(reopened.active!.questions[diagramIndex]),
+      diagram,
+    );
+    expect(
+      reopened.questionImage(reopened.history.single.questions[diagramIndex]),
+      diagram,
+    );
     expect(reopened.bookmarks, contains(legacyQuestion.identity));
     expect(reopened.onboarded, isTrue);
     expect(await reopenedDb.query('state', orderBy: 'key'), savedProgress);

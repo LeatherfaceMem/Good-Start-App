@@ -4,7 +4,7 @@
 | --- | --- |
 | App name | Good Start — Driving School |
 | Subtitle | Offline driving theory |
-| Version and build | 1.2.1 (4) |
+| Version and build | 1.2.2 (5) |
 | Bundle ID | `am.goodstart.goodStart` |
 | Category | Education |
 | Keywords | driving,driving theory,road signs,driving test,practice,Armenia,offline |
