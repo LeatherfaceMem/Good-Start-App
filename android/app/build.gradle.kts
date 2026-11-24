@@ -8,8 +8,16 @@ plugins {
 
 val signingFile = rootProject.file("key.properties")
 val releaseSigning = Properties().apply {
-    if (signingFile.isFile) signingFile.inputStream().use(::load)
+    if (signingFile.isFile) {
+        signingFile.inputStream().use(::load)
+        getProperty("credentialsFile")?.let { path ->
+            rootProject.file(path).inputStream().use(::load)
+        }
+    }
 }
+val storeSigningAvailable = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+    .all { !releaseSigning.getProperty(it).isNullOrBlank() } &&
+    rootProject.file(releaseSigning.getProperty("storeFile")).isFile
 
 android {
     namespace = "am.goodstart.good_start"
@@ -39,13 +47,23 @@ android {
     }
 
     flavorDimensions += "distribution"
+    signingConfigs {
+        if (storeSigningAvailable) create("store") {
+            storeFile = rootProject.file(requireNotNull(releaseSigning.getProperty("storeFile")))
+            storePassword = requireNotNull(releaseSigning.getProperty("storePassword"))
+            keyAlias = requireNotNull(releaseSigning.getProperty("keyAlias"))
+            keyPassword = requireNotNull(releaseSigning.getProperty("keyPassword"))
+        }
+    }
     productFlavors {
         create("production") {
             dimension = "distribution"
+            signingConfig = signingConfigs.findByName("store")
         }
         create("qa") {
             dimension = "distribution"
             applicationIdSuffix = ".qa"
+            signingConfig = signingConfigs.getByName("debug")
             manifestPlaceholders["goodStartLabel"] = "Good Start QA"
             manifestPlaceholders["goodStartScheme"] = "goodstart-qa"
         }
@@ -60,18 +78,18 @@ android {
         }
     }
 
-    signingConfigs {
-        if (signingFile.isFile) create("store") {
-            storeFile = rootProject.file(requireNotNull(releaseSigning.getProperty("storeFile")))
-            storePassword = requireNotNull(releaseSigning.getProperty("storePassword"))
-            keyAlias = requireNotNull(releaseSigning.getProperty("keyAlias"))
-            keyPassword = requireNotNull(releaseSigning.getProperty("keyPassword"))
+}
+
+val requireProductionSigning = tasks.register("requireProductionSigning") {
+    doLast {
+        check(storeSigningAvailable) {
+            "Production release requires the authorized upload key configured in android/key.properties."
         }
     }
-    buildTypes {
-        release {
-            signingConfig = signingConfigs.getByName(if (signingFile.isFile) "store" else "debug")
-        }
+}
+tasks.configureEach {
+    if (name in setOf("preProductionReleaseBuild", "packageProductionReleaseBundle", "packageProductionRelease")) {
+        dependsOn(requireProductionSigning)
     }
 }
 

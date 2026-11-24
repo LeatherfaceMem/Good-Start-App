@@ -12,7 +12,7 @@ workflows:
     scripts:
       - name: Validate bundled SQLite bank and images
         script: |
-          python3 tool/review_assets.py verify
+          python3 tool/review_assets.py verify --require-localizations
 
       - name: Install Flutter dependencies
         script: |
@@ -31,7 +31,7 @@ workflows:
           xcrun lipo "$app/Runner" -verify_arch arm64
           xcrun vtool -arch arm64 -show-build "$app/Runner" | grep IOSSIMULATOR
           bundled_assets="$app/Frameworks/App.framework/flutter_assets/assets"
-          python3 tool/review_assets.py --assets "$bundled_assets" verify
+          python3 tool/review_assets.py --assets "$bundled_assets" verify --require-localizations
           diff -qr assets/catalog/v1 "$bundled_assets/catalog/v1"
           ditto -c -k --keepParent "$app" "$output/GoodStart-iOS-Simulator.zip"
 
@@ -52,3 +52,57 @@ workflows:
 
     artifacts:
       - build/ios/iphonesimulator/GoodStart-iOS-Simulator.zip
+
+  good-start-ios-app-store-release:
+    name: Good Start - Signed App Store IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      flutter: 3.47.7
+      xcode: "26.5"
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: am.goodstart.goodStart
+    scripts:
+      - name: Verify tracked bank and Flutter source
+        script: |
+          set -euo pipefail
+          python3 tool/review_assets.py verify --require-localizations
+          flutter pub get --enforce-lockfile
+          flutter analyze --no-pub
+          flutter test --no-pub
+      - name: Apply App Store profiles and export the signed IPA
+        script: |
+          set -euo pipefail
+          xcode-project use-profiles --project ios/Runner.xcodeproj
+          flutter build ipa --release --export-options-plist="$HOME/export_options.plist"
+      - name: Verify the signed iPhoneOS archive and IPA
+        script: |
+          set -euo pipefail
+          app=build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app
+          test -f "$app/embedded.mobileprovision"
+          plutil -lint "$app/PrivacyInfo.xcprivacy"
+          xcrun lipo "$app/Runner" -verify_arch arm64
+          xcrun vtool -arch arm64 -show-build "$app/Runner" | grep -E 'platform IOS[[:space:]]*$'
+          codesign --verify --deep --strict "$app"
+          codesign -dvv "$app" 2>&1 | grep -E '^(Identifier|TeamIdentifier|Authority)='
+          bundled_assets="$app/Frameworks/App.framework/flutter_assets/assets"
+          python3 tool/review_assets.py --assets "$bundled_assets" verify --require-localizations
+          diff -qr assets/catalog/v1 "$bundled_assets/catalog/v1"
+          work="$(mktemp -d)"
+          ipa=(build/ios/ipa/*.ipa)
+          test "${#ipa[@]}" -eq 1
+          ditto -x -k "${ipa[0]}" "$work"
+          exported=( "$work"/Payload/*.app )
+          test "${#exported[@]}" -eq 1
+          codesign --verify --deep --strict "${exported[0]}"
+          codesign -dvv "${exported[0]}" 2>&1 | grep '^Authority=Apple Distribution'
+          /usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "${exported[0]}/Info.plist" | grep -Fx am.goodstart.goodStart
+          diff -qr assets/catalog/v1 "${exported[0]}/Frameworks/App.framework/flutter_assets/assets/catalog/v1"
+          find "${exported[0]}" -name PrivacyInfo.xcprivacy -print -exec plutil -lint {} \;
+          wc -c "${ipa[0]}"
+          shasum -a 256 "${ipa[0]}" | tee build/ios/ipa/CHECKSUMS.txt
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - build/ios/ipa/CHECKSUMS.txt
+      - /tmp/xcodebuild_logs/*.log

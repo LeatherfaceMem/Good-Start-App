@@ -835,9 +835,9 @@ class _CatalogState extends State<Catalog> {
             'Psychological Questions',
           ),
           description: t(
-            'Դալտոնիզմի և հոգեբանական վարժանքներ',
-            'Упражнения на цветовосприятие и психологические тренировки',
-            'Color-vision and psychological practice',
+            'Գունային պատկերների ուսումնական վարժություններ։ Բժշկական ախտորոշման համար չեն։',
+            'Учебные упражнения с цветными изображениями. Не предназначены для медицинской диагностики.',
+            'Educational practice with color images. Not for medical diagnosis.',
           ),
           unavailable: t(
             'Հաստատված հարցեր և նկարների օգտագործման թույլտվություն դեռ հասանելի չեն։',
@@ -1300,7 +1300,12 @@ class SettingsPage extends StatelessWidget {
               onTap: () => showAboutDialog(
                 context: context,
                 applicationName: 'Good Start',
-                applicationVersion: '1.1.0',
+                applicationVersion: '1.2.0',
+                applicationLegalese: t(
+                  'Վարորդական տեսության ուսուցման անկախ հավելված։ Այն չի ներկայացնում Հայաստանի Հանրապետության պետական մարմինները և չունի նրանց հավանությունը։',
+                  'Независимое приложение для изучения теории вождения. Оно не представляет государственные органы Армении и не заявляет об их одобрении.',
+                  'Independent driving-theory education. Good Start does not represent or claim endorsement by an Armenian government agency.',
+                ),
               ),
             ),
             StudyTile(
@@ -1493,17 +1498,17 @@ Future<void> showPrivacy(BuildContext context, Words t) {
               'Պատասխանները, ընթացիկ փորձերը, արդյունքները, էջանիշները և կարգավորումները պահվում են սարքում։ Ըստ ցանկության հիշեցումները օգտագործում են սարքի ժամային գոտին և համակարգային ծանուցումները։\n\n'
               'Հավելվածը ուսման տվյալները չի ուղարկում մշակողին և չի օգտագործում գովազդի, վերլուծության կամ խափանումների հաշվետվության ծառայություններ։ Արտաքին հղումները բացվում են դիտարկիչում։ Կայքն ու աջակցության հարթակը սպասարկում է GitHub-ը՝ իր կանոններով։\n\n'
               'Կարգավորումներից կարող եք ջնջել փորձերը, պատմությունը և էջանիշները՝ պահպանելով կարգավորումները։ Համակարգային պահուստավորումը կախված է սարքի կարգավորումներից։ Հավելվածը տարիք կամ ծննդյան ամսաթիվ չի պահանջում։\n\n'
-          'Գաղտնիության հարցերի համար գրեք goodstartcontact@gmail.com հասցեին։ Անձնական տեղեկություններ մի հրապարակեք։ Թարմացումները հրապարակվում են առցանց։',
+              'Գաղտնիության հարցերի համար գրեք goodstartcontact@gmail.com հասցեին։ Անձնական տեղեկություններ մի հրապարակեք։ Թարմացումները հրապարակվում են առցանց։',
           'Good Start — Автошкола. Политика действует с 24 ноября 2026 года. Публичный аккаунт проекта на GitHub — LeatherfaceMem. Учётная запись не требуется.\n\n'
               'Ответы, текущие попытки, результаты, закладки и настройки хранятся на устройстве. Для необязательных напоминаний используются часовой пояс устройства и системные уведомления.\n\n'
               'Приложение не передаёт учебные данные разработчику и не использует сервисы рекламы, аналитики или отчётности о сбоях. Внешние ссылки открываются в браузере. Сайт и канал поддержки работают на GitHub по его правилам.\n\n'
               'В настройках можно удалить попытки, историю и закладки, сохранив настройки. Резервное копирование зависит от настроек устройства. Приложение не запрашивает возраст или дату рождения.\n\n'
-          'По вопросам конфиденциальности пишите на goodstartcontact@gmail.com. Не публикуйте личные сведения. Обновления публикуются на сайте.',
+              'По вопросам конфиденциальности пишите на goodstartcontact@gmail.com. Не публикуйте личные сведения. Обновления публикуются на сайте.',
           'Good Start — Driving School. Effective November 24, 2026. The public project account on GitHub is LeatherfaceMem. You can use the app without an account.\n\n'
               'Answers, attempts, results, bookmarks, and settings are stored on your device. Optional reminders use your device time zone and system notifications.\n\n'
               'The app does not send learning data to the developer or use advertising, analytics, or crash-reporting services. External links open in your browser. GitHub hosts the site and support channel under its own privacy terms.\n\n'
               'Use Settings → Reset learning progress to remove attempts, history, and bookmarks while keeping your settings. System backups depend on device settings. The app does not request your age or birth date.\n\n'
-          'For privacy questions, email goodstartcontact@gmail.com. Keep personal information out of public posts. Policy updates are published online.',
+              'For privacy questions, email goodstartcontact@gmail.com. Keep personal information out of public posts. Policy updates are published online.',
         ),
       ),
       actions: [

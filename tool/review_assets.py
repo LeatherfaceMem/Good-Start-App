@@ -144,7 +144,8 @@ def build(assets):
         staged.rename(destination)
 
 
-def verify(catalog):
+def verify(catalog, *, required_languages=(), image_directory=None):
+    image_dir = image_directory or catalog / "images"
     database = (catalog / "questions.sqlite").resolve()
     with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as db:
         require(db.execute("PRAGMA integrity_check").fetchall() == [("ok",)],
@@ -208,7 +209,7 @@ def verify(catalog):
                     require(image == IMAGE_PREFIX + name and re.fullmatch(pattern, name),
                             f"Unexpected image path: {identity}")
                     if name not in hashes:
-                        path = catalog / "images" / name
+                        path = image_dir / name
                         payload = path.read_bytes()
                         require(payload == image_bytes(path), f"Unexpected image metadata: {name}")
                         hashes[name] = sha256(payload).hexdigest()
@@ -230,26 +231,31 @@ def verify(catalog):
                         "Expected 49 verified first-aid questions from the audited Group 10")
             else:
                 require(len(images) == 77, "Expected 77 distinct psychological images")
+        translated = {}
         if translation_table in objects:
-            verify_translations(db, catalog, canonical, hashes)
-        require({path.name for path in (catalog / "images").iterdir()} == hashes.keys(),
+            translated = verify_translations(db, image_dir, canonical, hashes)
+        for language in required_languages:
+            require(translated.get(language) == {"official": 1050, "firstAid": 49, "psychological": 77},
+                    f"Production coverage is incomplete: {language}")
+        require({path.name for path in image_dir.iterdir()} == hashes.keys(),
                 "Catalog image directory contains unreferenced files")
-        require({path.name for path in catalog.iterdir()} == {"questions.sqlite", "images"},
+        expected_files = {"questions.sqlite"} if image_directory else {"questions.sqlite", "images"}
+        require({path.name for path in catalog.iterdir()} == expected_files,
                 "Unexpected files beside the catalog")
     print("Verified 1,050 A/B/C questions (49 first aid), 77 psychological questions, and 783 images.")
 
 
-def verify_translations(db, catalog, canonical, hashes):
+def verify_translations(db, image_dir, canonical, hashes):
     columns = db.execute("PRAGMA table_info(question_translation)").fetchall()
     require([(col[1], col[5]) for col in columns] ==
             [("canonical_identity", 1), ("language", 2), ("record", 0)],
             "Unexpected translation schema")
-    coverage = {"ru": 0, "en": 0}
+    coverage = {}
     for identity, language, raw in db.execute(
         "SELECT canonical_identity, language, record FROM question_translation"
     ):
         original = canonical.get(identity)
-        require(original is not None and language in coverage, f"Invalid translation identity: {identity}")
+        require(original is not None and language in {"ru", "en"}, f"Invalid translation identity: {identity}")
         record = json.loads(raw)
         require(set(record) == {"canonicalIdentity", "canonicalPrompt", "canonicalOptions", "question", "optionOrder"}
                 and record["canonicalIdentity"] == identity and record["canonicalPrompt"] == original["prompt"]
@@ -267,6 +273,7 @@ def verify_translations(db, catalog, canonical, hashes):
                 and isinstance(order, list) and all(type(index) is int for index in order)
                 and sorted(order) == list(range(count)) and order[key] == original["key"],
                 f"Invalid translated question or answer mapping: {identity}:{language}")
+        counts = coverage.setdefault(language, {"official": 0, "firstAid": 0, "psychological": 0})
         source = row["source"]
         require(public_url(source), f"Invalid translated source: {identity}:{language}")
         if original["origin"] == "official-review":
@@ -274,6 +281,18 @@ def verify_translations(db, catalog, canonical, hashes):
             require(str(row["sourceGroup"]) == str(group) and row["number"] == original["number"]
                     and urlsplit(source).path == f"/exam/abc/{language}/{group}.pdf",
                     f"Invalid translated A/B/C source: {identity}:{language}")
+            counts["official"] += 1
+            first_aid = group == 10 and original["number"] not in (33, 34)
+            if first_aid:
+                require(row.get("section") == "firstAid", f"Unclassified first-aid translation: {identity}")
+                counts["firstAid"] += 1
+            else:
+                require(row.get("section") == original.get("section"), f"Category changed: {identity}")
+        else:
+            require(row["section"] == "psychological" and row["source"] == original["source"]
+                    and order == list(range(count)) and row.get("image") == original.get("image"),
+                    f"Psychological practice provenance or answer order changed: {identity}:{language}")
+            counts["psychological"] += 1
         image = row.get("image")
         require(bool(image) == bool(original.get("image")), f"Missing or extra translated diagram: {identity}:{language}")
         if image:
@@ -281,25 +300,26 @@ def verify_translations(db, catalog, canonical, hashes):
             require(image == IMAGE_PREFIX + name and re.fullmatch(r"(?:diagram-)?[0-9a-f]{64}\.(png|jpg)", name),
                     f"Invalid translated diagram path: {identity}:{language}")
             if name not in hashes:
-                path = catalog / "images" / name
+                path = image_dir / name
                 payload = path.read_bytes()
                 require(payload == image_bytes(path), f"Unexpected translated diagram metadata: {name}")
                 hashes[name] = sha256(payload).hexdigest()
             require(hashes[name] == row["imageSha256"], f"Translated diagram checksum mismatch: {name}")
-        coverage[language] += 1
     print("Verified translated display records:", coverage)
+    return coverage
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("build", "verify"))
     parser.add_argument("--assets", type=Path, default=Path("assets"))
+    parser.add_argument("--require-localizations", action="store_true")
     args = parser.parse_args()
     try:
         if args.action == "build":
             build(args.assets)
         else:
-            verify(args.assets / CATALOG)
+            verify(args.assets / CATALOG, required_languages=("ru", "en") if args.require_localizations else ())
     except (OSError, ValueError, IndexError, TypeError, KeyError, sqlite3.Error) as error:
         parser.exit(1, f"Question catalog: {error}\n")
 
