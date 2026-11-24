@@ -5,14 +5,14 @@
 | Field | Value |
 | --- | --- |
 | Package | `am.goodstart.good_start` |
-| Version | 1.2.0, version code 3 |
+| Version | 1.2.1, version code 4 |
 | Category | Education |
 | Contact | goodstartcontact@gmail.com |
 | Privacy policy | [Good Start Privacy Policy](https://leatherfacemem.github.io/good-start-legal/privacy/) |
 | Support | [Good Start Support](https://leatherfacemem.github.io/good-start-legal/support/) |
 | Question source | [Armenian Road Police examination questions](https://roadpolice.am/hy/viv-exam) |
 | Data Safety | [Proposed Play Console answers](google-play-data-safety.md) |
-| Signed AAB | `release/android/GoodStart-1.2.0+3.aab`. See the [release report](FINAL_RELEASE_REPORT.md). |
+| Signed AAB | `Good Start Final Release/GoodStart-release.aab` on the Windows Desktop. |
 
 ## Հայերեն
 

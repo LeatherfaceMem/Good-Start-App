@@ -526,15 +526,6 @@ class _StudyNavigationState extends State<StudyNavigation> {
         onTap: () => library(false),
       ),
       StudyTile(
-        icon: Icons.directions_car_outlined,
-        title: t(
-          'Good Start ավտոդպրոց',
-          'Автошкола Good Start',
-          'Good Start Driving School',
-        ),
-        onTap: () => push(SchoolPage(study: study)),
-      ),
-      StudyTile(
         icon: Icons.settings_outlined,
         title: t('Կարգավորումներ', 'Настройки', 'Settings'),
         onTap: () => push(SettingsPage(study: study)),
@@ -1305,7 +1296,7 @@ class SettingsPage extends StatelessWidget {
               onTap: () => showAboutDialog(
                 context: context,
                 applicationName: 'Good Start',
-                applicationVersion: '1.2.0',
+                applicationVersion: '1.2.1',
                 applicationLegalese: t(
                   'Վարորդական տեսության ուսուցման անկախ հավելված։ Այն չի ներկայացնում Հայաստանի Հանրապետության պետական մարմինները և չունի նրանց հավանությունը։',
                   'Независимое приложение для изучения теории вождения. Оно не представляет государственные органы Армении и не заявляет об их одобрении.',
@@ -1339,115 +1330,6 @@ class SettingsPage extends StatelessWidget {
       );
     },
   );
-}
-
-class SchoolPage extends StatelessWidget {
-  const SchoolPage({super.key, required this.study});
-  final Study study;
-  @override
-  Widget build(BuildContext context) {
-    final t = Words(study);
-    final school = study.school;
-    String? localized(Object? value) {
-      if (value is Map) {
-        return (value[study.language] ?? value['hy']) as String?;
-      }
-      return value as String?;
-    }
-
-    final programs = (school['courses'] as List? ?? []).cast<Json>();
-    final phone = school['phone'] as String?;
-    final email = school['email'] as String?;
-    final address = localized(school['address']);
-    final map = school['mapUrl'] as String?;
-    final social = (school['social'] as List? ?? []).cast<Json>();
-    Widget contact(IconData icon, String title, Uri? url) => StudyTile(
-      icon: icon,
-      title: title,
-      onTap: url == null ? null : () => openExternal(context, t, url),
-    );
-    return Scaffold(
-      appBar: AppBar(title: const Text('Good Start')),
-      body: StudyPage(
-        children: [
-          Card(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(22),
-              child: ColoredBox(
-                color: Colors.black,
-                child: const SizedBox(
-                  height: 215,
-                  child: GoodStartLogo(width: 215),
-                ),
-              ),
-            ),
-          ),
-          Section(
-            t(
-              'Good Start ավտոդպրոց',
-              'Автошкола Good Start',
-              'Good Start Driving School',
-            ),
-            subtitle: localized(school['about']),
-          ),
-          if (programs.isEmpty)
-            StudyTile(
-              icon: Icons.school_outlined,
-              title: t('Դասընթացներ', 'Курсы', 'Courses'),
-              subtitle: t(
-                'Դասընթացների տվյալները դեռ հասանելի չեն։',
-                'Информация о курсах пока недоступна.',
-                'Course details are currently unavailable.',
-              ),
-            ),
-          for (final course in programs)
-            StudyTile(
-              icon: Icons.school_outlined,
-              title:
-                  localized(course['title']) ?? t('Դասընթաց', 'Курс', 'Course'),
-              subtitle: localized(course['description']),
-            ),
-          if (phone == null &&
-              email == null &&
-              address == null &&
-              social.isEmpty)
-            StudyTile(
-              icon: Icons.contact_mail_outlined,
-              title: t('Կապ', 'Контакты', 'Contact'),
-              subtitle: t(
-                'Կոնտակտային տվյալները դեռ հասանելի չեն։',
-                'Контактные данные пока недоступны.',
-                'Contact details are currently unavailable.',
-              ),
-            ),
-          if (phone != null)
-            contact(
-              Icons.call_outlined,
-              phone,
-              Uri(scheme: 'tel', path: phone),
-            ),
-          if (email != null)
-            contact(
-              Icons.mail_outline,
-              email,
-              Uri(scheme: 'mailto', path: email),
-            ),
-          if (address != null)
-            contact(
-              Icons.location_on_outlined,
-              address,
-              map == null ? null : Uri.parse(map),
-            ),
-          for (final link in social)
-            contact(
-              Icons.open_in_new,
-              localized(link['title']) ?? link['url'],
-              Uri.parse(link['url']),
-            ),
-        ],
-      ),
-    );
-  }
 }
 
 Future<void> openExternal(BuildContext context, Words t, Uri uri) async {

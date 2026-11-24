@@ -18,6 +18,62 @@ class TestStore implements StudyStore {
 }
 
 void main() {
+  testWidgets('More keeps its four study destinations in every language', (
+    tester,
+  ) async {
+    final study = Study(TestStore(), ExamRules({}), [], 'test', {
+      'settings': {'onboarded': true},
+    });
+    addTearDown(study.dispose);
+    await tester.pumpWidget(GoodStart(study: study));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('tab-2')));
+    await tester.pumpAndSettle();
+
+    for (final (language, titles) in [
+      (
+        'hy',
+        [
+          'Իմ առաջադիմությունը',
+          'Կրկնել սխալները',
+          'Պահպանված հարցեր',
+          'Կարգավորումներ',
+        ],
+      ),
+      (
+        'ru',
+        [
+          'Мой прогресс',
+          'Повторить ошибки',
+          'Сохранённые вопросы',
+          'Настройки',
+        ],
+      ),
+      ('en', ['My progress', 'Review mistakes', 'Saved questions', 'Settings']),
+    ]) {
+      await study.setting('language', language);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widgetList<StudyTile>(find.byType(StudyTile))
+            .map((tile) => tile.title),
+        titles,
+      );
+      for (final title in titles) {
+        await tester.tap(find.text(title));
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(of: find.byType(AppBar), matching: find.text(title)),
+          findsOneWidget,
+        );
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+      }
+    }
+  });
+
   testWidgets('translated options preserve canonical answers and bookmarks', (
     tester,
   ) async {
