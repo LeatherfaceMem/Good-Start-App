@@ -22,6 +22,7 @@ void main() {
       'Ավարտել',
     ),
     ('ru', 'Тест 1', 'Настройки', 'Политика конфиденциальности', 'Завершить'),
+    ('en', 'Test 1', 'Settings', 'Privacy Policy', 'Submit'),
   ]) {
     testWidgets('$locale store screens on the current device', (tester) async {
       HttpOverrides.global = OfflineHttp();

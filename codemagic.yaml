@@ -75,11 +75,12 @@ workflows:
           import json, sys
           devices = json.load(sys.stdin)["devices"]["com.apple.CoreSimulator.SimRuntime.iOS-26-5"]
           selector = sys.argv[1]
-          print(next(device["udid"] for device in devices if device["name"].startswith(selector)))
+          print(next(device["udid"] for device in devices
+                     if device["name"] == selector or device["name"].startswith(selector + " (")))
           ' "$1"
           }
           ipad="$(select_device 'iPad Pro 13-inch')"
-          iphone="$(select_device 'iPhone 17 Pro Max')"
+          iphone="$(select_device 'iPhone 17 Pro')"
           capture_device() {
             local model="$1" simulator="$2"
             xcrun simctl bootstatus "$simulator" -b
@@ -93,18 +94,22 @@ workflows:
           capture_device iPhone "$iphone"
           python3 - <<'PY'
           import pathlib, struct
-          for model, dimensions in [('iPad', (2064, 2752)), ('iPhone', (1320, 2868))]:
+          for model, dimensions in [('iPad', (2064, 2752)), ('iPhone', (1206, 2622))]:
               screenshots = sorted((pathlib.Path('build/store-screenshots') / model).glob('*.png'))
-              assert len(screenshots) == 18, (model, len(screenshots))
+              assert len(screenshots) == 27, (model, len(screenshots))
               for path in screenshots:
                   with path.open('rb') as image:
                       header = image.read(24)
                   assert header[:8] == b'\x89PNG\r\n\x1a\n', path
                   assert struct.unpack('>II', header[16:24]) == dimensions, path
           PY
+          for image in build/store-screenshots/*/*.png; do
+            sips -s format jpeg -s formatOptions best "$image" --out "${image%.png}.jpg" > /dev/null
+            rm -- "$image"
+          done
           ditto -c -k --keepParent build/store-screenshots build/GoodStart-iOS-Store-Screenshots.zip
     artifacts:
-      - build/store-screenshots/**/*.png
+      - build/store-screenshots/**/*.jpg
       - build/GoodStart-iOS-Store-Screenshots.zip
 
   good-start-ios-app-store-release:
